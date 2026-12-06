@@ -1,0 +1,11 @@
+{
+  "name": "tinystudio-episode",
+  "private": true,
+  "description": "TinyStudio episode. Packages resolve from the shared engine folder above this one.",
+  "dependencies": {
+    "remotion": "4.0.548",
+    "@remotion/cli": "4.0.548",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

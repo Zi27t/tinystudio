@@ -1,0 +1,337 @@
+// TinyStudio 0.6: معالج البداية، قناة جديدة، البيئة، التحديثات، وتبويبات الإعدادات
+// يخلي البرنامج جاهز لأي شخص: حسابه بـ Claude، مجلد قناته وستايلها، والبرامج الي يحتاجها
+
+// ================= البيئة (مشتركة بين المعالج والإعدادات) =================
+const ENV = { data: null, busy: null, boxes: new Set() };
+async function renderEnv(box, opts = {}) {
+  ENV.boxes.add(box);
+  if (!ENV.data || opts.refresh) {
+    box.innerHTML = '<div class="env-loading"><span class="mini-spin"></span> فحص البرامج بالجهاز…</div>';
+    ENV.data = await ts.envCheck();
+  }
+  paintEnv(box);
+}
+function paintEnv(box) {
+  const d = ENV.data;
+  if (!d) return;
+  const missing = d.items.filter((i) => !i.ok && i.required);
+  const rows = d.items
+    .map((i) => {
+      const needOk = !i.needs || d.items.find((x) => x.id === i.needs).ok;
+      const st = i.ok ? `<span class="env-st ok">${icon('check')}${esc(i.version || 'جاهز')}</span>` : `<span class="env-st ${i.required ? 'bad' : 'opt'}">${i.required ? 'ناقص' : 'اختياري'}</span>`;
+      const btn = i.ok ? '' : `<button class="small-btn ${i.required ? 'primary' : ''}" data-env="${i.id}" ${ENV.busy || !needOk ? 'disabled' : ''}>${ENV.busy === i.id ? '<span class="mini-spin"></span> يثبت…' : needOk ? 'تثبيت' : `ثبّت ${esc(d.items.find((x) => x.id === i.needs).name)} أول`}</button>`;
+      return `<div class="env-row ${i.ok ? 'ok' : ''}"><div class="env-name"><b>${esc(i.name)}</b><span>${esc(i.need)}</span></div>${st}${btn}</div>`;
+    })
+    .join('');
+  box.innerHTML = `<div class="env-list">${rows}</div>
+    <div class="env-actions">${missing.length ? `<button class="primary" data-env="__all" ${ENV.busy ? 'disabled' : ''}>${icon('download')}ثبّت كل الضروري (${missing.length})</button>` : `<span class="env-allok">${icon('check')}كل الضروري موجود</span>`}
+      <button class="ghost small-btn" data-env="__refresh" ${ENV.busy ? 'disabled' : ''}>${icon('refresh')}إعادة الفحص</button>${d.winget ? '' : '<span class="muted small">ما لگيت winget: نزّل «App Installer» من متجر مايكروسوفت حتى التثبيت التلقائي يشتغل.</span>'}</div>
+    <pre class="env-log ${box.dataset.log ? '' : 'hidden'}">${esc(box.dataset.log || '')}</pre>`;
+  paintIcons(box);
+}
+async function envInstall(id) {
+  ENV.busy = id;
+  ENV.boxes.forEach((b) => ((b.dataset.log = ''), paintEnv(b)));
+  const ok = await ts.envInstall(id);
+  ENV.busy = null;
+  ENV.data = await ts.envCheck();
+  ENV.boxes.forEach((b) => paintEnv(b));
+  if (id === 'engine' && ok) S.engineInstalled = true;
+  return ok;
+}
+async function envInstallAll() {
+  const order = ['node', 'ffmpeg', 'python', 'engine'];
+  for (const id of order) {
+    const it = ENV.data.items.find((x) => x.id === id);
+    if (it && !it.ok && (it.required || id === 'engine' || id === 'python')) {
+      const ok = await envInstall(id);
+      if (!ok && it.required) return toast(`ما اكتمل تثبيت ${it.name}. شوف السجل`, true);
+    }
+  }
+  toast('خلص تجهيز البيئة');
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-env]');
+  if (!b || b.disabled) return;
+  const id = b.dataset.env;
+  if (id === '__refresh') return ENV.boxes.forEach((x) => renderEnv(x, { refresh: true }));
+  if (id === '__all') return envInstallAll();
+  envInstall(id);
+});
+ts.on('env:log', ({ line }) => {
+  ENV.boxes.forEach((b) => {
+    b.dataset.log = ((b.dataset.log || '') + line + '\n').slice(-6000);
+    const pre = b.querySelector('.env-log');
+    if (pre) {
+      pre.textContent = b.dataset.log;
+      show(pre, true);
+      pre.scrollTop = pre.scrollHeight;
+    }
+  });
+});
+
+// ================= التحديثات =================
+let UPD = { state: 'idle' };
+function updText(u) {
+  return {
+    checking: 'يفحص التحديثات…',
+    none: 'عندك آخر نسخة.',
+    available: `أكو نسخة جديدة ${u.next || ''}، تنزل الحين…`,
+    downloading: `ينزّل النسخة ${u.next || ''}: ${u.percent || 0}%`,
+    ready: `النسخة ${u.next || ''} جاهزة. أعد التشغيل حتى تتثبت.`,
+    error: `ما گدر يفحص التحديثات: ${u.message || ''}`,
+    unconfigured: 'هاي النسخة مبنية بدون مكان تحديثات.',
+    dev: 'التحديث التلقائي يشتغل بالنسخة المثبتة (exe) بس، مو من الكود.',
+    idle: 'التحديث التلقائي شغال.',
+  }[u.state] || '';
+}
+function paintUpdates() {
+  const u = UPD;
+  const pill = $('#upd-pill');
+  const showPill = ['available', 'downloading', 'ready'].includes(u.state);
+  show(pill, showPill);
+  pill.classList.toggle('ready', u.state === 'ready');
+  $('#upd-text').textContent = u.state === 'ready' ? `تحديث ${u.next} جاهز: أعد التشغيل` : u.state === 'downloading' ? `تحديث ${u.next}: ${u.percent || 0}%` : `تحديث ${u.next || ''}`;
+  show($('#st-upd-dot'), u.state === 'ready');
+  const box = $('#st-upd');
+  if (!box) return;
+  box.innerHTML = `<div class="upd-card"><img src="assets/icon-64.png" alt="" /><div><b>TinyStudio ${esc(u.version || S.version || '')}</b><span>${esc(updText(u))}</span>
+      ${u.state === 'downloading' ? `<div class="upd-bar"><i style="width:${u.percent || 0}%"></i></div>` : ''}</div></div>
+    ${u.notes ? `<div class="upd-notes"><b>الجديد بـ ${esc(u.next || '')}</b><div class="md">${md(u.notes)}</div></div>` : ''}
+    <div class="ins-actions">${u.state === 'ready' ? `<button class="primary" id="upd-install">${icon('refresh')}أعد التشغيل وثبّت ${esc(u.next)}</button>` : ''}
+      ${['idle', 'none', 'error'].includes(u.state) ? `<button id="upd-check">${icon('refresh')}افحص الحين</button>` : ''}</div>
+    <p class="muted small">التحديثات تنزل بالخلفية من صفحة إصدارات TinyStudio، وتتثبت أول ما تعيد تشغيل البرنامج. إعداداتك وقنواتك وحلقاتك تبقى مثل ما هي.</p>`;
+  paintIcons(box);
+  const ins = $('#upd-install');
+  if (ins) ins.onclick = () => ts.installUpdate();
+  const chk = $('#upd-check');
+  if (chk) chk.onclick = () => ts.checkUpdate();
+}
+ts.on('update:status', (u) => {
+  const was = UPD.state;
+  UPD = u;
+  paintUpdates();
+  if (u.state === 'ready' && was !== 'ready') toast(`النسخة ${u.next} نزلت. أعد تشغيل TinyStudio حتى تتثبت.`);
+});
+$('#upd-pill').onclick = () => (UPD.state === 'ready' ? ts.installUpdate() : openSettings('updates'));
+ts.updateState().then((u) => ((UPD = u), paintUpdates()));
+
+// ================= قناة جديدة =================
+let ncParent = '';
+function openNewChannel() {
+  ['#nc-name', '#nc-desc', '#nc-look', '#nc-colors', '#nc-pacing'].forEach((s) => ($(s).value = ''));
+  $('#nc-format').value = 'horizontal';
+  $('#nc-fps').value = '30';
+  ncParent = (S.settings && S.settings.projectsRoot) || '';
+  $('#nc-parent').textContent = ncParent ? `${ncParent}\\Channels` : 'اختار مجلد';
+  show($('#nc-error'), false);
+  $('#dlg-newch').showModal();
+  $('#nc-name').focus();
+}
+$('#nc-pick').onclick = async () => {
+  const p = await ts.pickFolder('وين أحفظ مجلد القناة');
+  if (p) (ncParent = p), ($('#nc-parent').textContent = p);
+};
+$('#nc-cancel').onclick = () => $('#dlg-newch').close();
+$('#nc-create').onclick = async () => {
+  const name = $('#nc-name').value.trim();
+  const err = $('#nc-error');
+  if (!name) return (err.textContent = 'اكتب اسم القناة'), show(err, true);
+  if (!ncParent) return (err.textContent = 'اختار وين ينحفظ المجلد'), show(err, true);
+  const parent = $('#nc-parent').textContent.endsWith('\\Channels') ? `${ncParent}\\Channels` : ncParent;
+  try {
+    const info = { name, description: $('#nc-desc').value, look: $('#nc-look').value, colors: $('#nc-colors').value, pacing: $('#nc-pacing').value, format: $('#nc-format').value, fps: +$('#nc-fps').value };
+    const r = await ts.createChannel(parent, info);
+    $('#dlg-newch').close();
+    await loadAppState();
+    toast(`انسوت قناة «${name}». حط خطوطها بمجلد fonts وصورها بـ assets، وعدّل CLAUDE.md براحتك.`);
+    if ($('#dlg-welcome').open) renderWelcome();
+    else if (S.view === 'home') renderHome();
+    else if (S.view === 'channel') renderChannel();
+    return r;
+  } catch (e) {
+    err.textContent = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+    show(err, true);
+  }
+};
+
+// ================= تبديل القناة =================
+async function switchChannel(dir) {
+  await ts.setSettings({ channelDir: dir });
+  await loadAppState();
+  S.ep = null;
+  updateTabs();
+  toast(`القناة: ${S.channel ? S.channel.title : 'بدون قناة'}`);
+  if (S.view === 'channel') renderChannel();
+  else showView('home');
+}
+function openChannelSwitcher(e) {
+  const list = (S.settings.recentChannels || []).filter((d) => !S.channel || d.toLowerCase() !== S.channel.dir.toLowerCase());
+  openMenu(e.clientX, e.clientY, [
+    ...list.map((d) => ({ label: d.split(/[\\/]/).pop(), icon: 'building', key: '', fn: () => switchChannel(d) })),
+    '-',
+    { label: 'مجلد قناة ثاني…', icon: 'folder', fn: pickChannel },
+    { label: 'قناة جديدة…', icon: 'plus', fn: openNewChannel },
+    { label: 'بدون قناة', fn: () => switchChannel('') },
+  ]);
+}
+
+// ================= الإعدادات بتبويبات =================
+function selectSettingsTab(name) {
+  $$('#st-tabs [data-st]').forEach((b) => b.classList.toggle('on', b.dataset.st === name));
+  $$('#dlg-settings .st-page').forEach((p) => show(p, p.dataset.page === name));
+  if (name === 'env') renderEnv($('#st-env'));
+  if (name === 'updates') ts.updateState().then((u) => ((UPD = u), paintUpdates()));
+}
+$('#st-tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-st]');
+  if (b) selectSettingsTab(b.dataset.st);
+});
+function fillChannelTab() {
+  const c = S.channel;
+  $('#st-ch-type').innerHTML = c
+    ? `<span class="chip gold">${MODE_NAME[S.mode] || ''}</span><span class="chip">${c.skills.length} سكلز</span>${S.mode === 'style' ? `<span class="chip">${(c.styleFonts || []).length} خطوط</span><span class="chip">${esc((c.docs || []).join('، ') || 'بدون CLAUDE.md')}</span>` : ''}`
+    : '<span class="chip">بدون قناة</span>';
+  show($('#st-ch-config'), S.mode === 'style');
+  if (S.mode === 'style') {
+    const cfg = c.config || {};
+    $('#st-ch-name').value = cfg.name || c.title || '';
+    $('#st-ch-format').value = cfg.format || 'horizontal';
+    $('#st-ch-fps').value = String(cfg.fps || 30);
+    $('#st-ch-desc').value = cfg.description || '';
+  }
+  const rec = (S.settings.recentChannels || []).filter((d) => !c || d.toLowerCase() !== c.dir.toLowerCase());
+  $('#st-recent').innerHTML = rec.length ? rec.map((d) => `<div class="recent-row"><span class="mono ltr">${esc(d)}</span><button class="small-btn" data-recent="${esc(d)}">فتح</button></div>`).join('') : '<span class="muted small">ما في.</span>';
+}
+$('#st-recent').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-recent]');
+  if (!b) return;
+  await switchChannel(b.dataset.recent);
+  fillChannelTab();
+  $('#st-channel').textContent = (S.settings && S.settings.channelDir) || 'ما محدد';
+  draft.channelDir = S.settings.channelDir || '';
+});
+$('#st-ch-guide').onclick = () => ts.openChannelGuide();
+$('#st-ch-new').onclick = () => openNewChannel();
+const _openSettings = openSettings;
+openSettings = async function (tab) {
+  await _openSettings();
+  $('#st-ver').textContent = `النسخة ${S.version || ''}`;
+  $('#st-autoupdate').checked = S.settings.autoUpdate !== false;
+  fillChannelTab();
+  selectSettingsTab(typeof tab === 'string' ? tab : 'general');
+};
+$('#st-save').addEventListener('click', async () => {
+  await ts.setSettings({ autoUpdate: $('#st-autoupdate').checked });
+  if (S.mode === 'style' && S.channel) {
+    const cfg = S.channel.config || {};
+    const next = { name: $('#st-ch-name').value.trim() || S.channel.title, format: $('#st-ch-format').value, fps: +$('#st-ch-fps').value, description: $('#st-ch-desc').value.trim() };
+    if (next.name !== (cfg.name || S.channel.title) || next.format !== (cfg.format || 'horizontal') || next.fps !== (cfg.fps || 30) || next.description !== (cfg.description || '')) {
+      const r = await ts.setChannelConfig(next);
+      if (r) (S.channel = r.channel), (S.mode = r.mode);
+      if (S.view === 'home') renderHome();
+    }
+  }
+});
+
+// ================= معالج البداية =================
+const WL = { step: 0, poll: null };
+const WL_STEPS = 5;
+function openWelcome(step = 0) {
+  WL.step = step;
+  $('#wl-ver').textContent = S.version ? `النسخة ${S.version}` : '';
+  renderWelcome();
+  if (!$('#dlg-welcome').open) $('#dlg-welcome').showModal();
+}
+function stopPoll() {
+  clearInterval(WL.poll);
+  WL.poll = null;
+}
+async function renderWelcome() {
+  const body = $('#wl-body');
+  $$('#wl-steps li').forEach((li) => {
+    const i = +li.dataset.s;
+    li.classList.toggle('on', i === WL.step);
+    li.classList.toggle('done', i < WL.step);
+  });
+  show($('#wl-back'), WL.step > 0 && WL.step < WL_STEPS - 1);
+  show($('#wl-skip'), WL.step > 0 && WL.step < WL_STEPS - 1);
+  $('#wl-next').textContent = WL.step === 0 ? 'يلا نبدي' : WL.step === WL_STEPS - 1 ? 'افتح TinyStudio' : 'التالي';
+  stopPoll();
+  if (WL.step === 0) {
+    body.innerHTML = `<div class="wl-hero"><img src="assets/icon.png" alt="" /><h1>أهلاً بيك بـ TinyStudio</h1>
+      <p>استوديو مونتاج يشتغل وية Claude: تنطيه السكربت والصوت، وClaude يبني الحلقة بالكود قدامك، وإنت تعدّل كل شي بالتايملاين مثل بريمير.</p>
+      <div class="wl-points"><div>${icon('sparkle')}<b>حسابك بـ Claude</b><span>كل شخص يدخل بحسابه</span></div><div>${icon('building')}<b>ستايل قناتك</b><span>تعليماتها وخطوطها وسكلزها</span></div><div>${icon('tool')}<b>تجهيز تلقائي</b><span>البرامج الي يحتاجها تنثبت بضغطة</span></div></div></div>`;
+  } else if (WL.step === 1) {
+    const a = await refreshAuth();
+    body.innerHTML = `<h2>حساب Claude</h2><p class="muted">TinyStudio يستخدم Claude Code الموجود داخله. سجّل دخول بحسابك (اشتراك Claude)، أو حط مفتاح API إذا عندك.</p>
+      <div class="wl-card ${a.loggedIn ? 'ok' : ''}"><div class="wl-card-st">${a.loggedIn ? `${icon('check')}<b>متصل${a.email ? ': ' + esc(a.email) : ''}</b><span>${a.method === 'apiKey' ? 'بمفتاح API' : 'بحساب Claude'}</span>` : '<b>مو مسجّل دخول</b><span>اضغط الزر، يفتح المتصفح، تدخل بحسابك، وترجع هنا.</span>'}</div>
+        ${a.loggedIn ? '' : `<button class="primary" id="wl-login">${icon('sparkle')}تسجيل الدخول بحسابي</button>`}</div>
+      <details class="wl-more"><summary>عندي مفتاح API بدل الحساب</summary><div class="path-row"><input id="wl-key" type="password" placeholder="sk-ant-…" /><button id="wl-key-save">حفظ</button></div><small class="muted">المفتاح ينحفظ مشفّر بجهازك بس.</small></details>`;
+    paintIcons(body);
+    const lb = $('#wl-login');
+    if (lb)
+      lb.onclick = async () => {
+        await login();
+        // نراقب لحد ما يكمل الدخول بالمتصفح
+        WL.poll = setInterval(async () => {
+          const s = await ts.authStatus();
+          if (s.loggedIn) stopPoll(), renderWelcome();
+        }, 3000);
+      };
+    $('#wl-key-save').onclick = async () => {
+      const k = $('#wl-key').value.trim();
+      if (!k) return;
+      await ts.setSettings({ apiKey: k });
+      renderWelcome();
+    };
+  } else if (WL.step === 2) {
+    const c = S.channel;
+    body.innerHTML = `<h2>قناتك</h2><p class="muted">TinyStudio يشتغل بستايل قناتك. اختار مجلدها، أو سوّي قناة جديدة بستايلك، أو كمّل بدون قناة.</p>
+      ${c ? `<div class="wl-card ok"><div class="wl-card-st">${icon('check')}<b>${esc(c.title)}</b><span class="mono ltr">${esc(c.dir)}</span><span>${MODE_NAME[S.mode]}: ${S.mode === 'studio' ? 'TinyStudio يشتغل داخل الاستوديو بخط إنتاجه' : `${(c.docs || []).length ? 'التعليمات ' + esc(c.docs.join('، ')) : 'ما بيه CLAUDE.md بعد'}، ${c.skills.length} سكلز، ${(c.styleFonts || []).length} خطوط`}</span></div></div>` : ''}
+      <div class="wl-choices"><button id="wl-pick">${icon('folder')}<b>${c ? 'مجلد قناة ثاني' : 'عندي مجلد قناة'}</b><span>استوديو Remotion كامل، أو مجلد بيه تعليمات القناة وخطوطها وصورها</span></button>
+        <button id="wl-newch">${icon('plus')}<b>قناة جديدة</b><span>تكتب اسمها وستايلها، وTinyStudio يجهز المجلد</span></button>
+        ${c ? '' : `<button id="wl-nochan">${icon('film')}<b>بدون قناة الحين</b><span>حلقات بستايل وثائقي نظيف، وتختار قناة بعدين</span></button>`}</div>`;
+    paintIcons(body);
+    $('#wl-pick').onclick = async () => (await pickChannel(), renderWelcome());
+    $('#wl-newch').onclick = () => openNewChannel();
+    const nc = $('#wl-nochan');
+    if (nc) nc.onclick = () => ((WL.step = 3), renderWelcome());
+  } else if (WL.step === 3) {
+    body.innerHTML = `<h2>البيئة</h2><p class="muted">البرامج الي يحتاجها TinyStudio وClaude على هذا الجهاز. اضغط «ثبّت كل الضروري» والباقي عليه. ممكن ويندوز يطلب موافقة لكل برنامج.</p><div class="env-box" id="wl-env"></div>`;
+    renderEnv($('#wl-env'));
+  } else {
+    const c = S.channel;
+    const items = ENV.data ? ENV.data.items.filter((i) => i.required && !i.ok) : [];
+    body.innerHTML = `<div class="wl-hero"><img src="assets/icon.png" alt="" /><h1>جاهز</h1>
+      <div class="wl-summary"><div class="${S.auth && S.auth.loggedIn ? 'ok' : 'warn'}">${icon(S.auth && S.auth.loggedIn ? 'check' : 'alert')}حساب Claude: ${S.auth && S.auth.loggedIn ? 'متصل' : 'مو مسجّل (تگدر من الإعدادات)'}</div>
+        <div class="ok">${icon('building')}القناة: ${c ? esc(c.title) + ' (' + MODE_NAME[S.mode] + ')' : 'بدون قناة'}</div>
+        <div class="${items.length ? 'warn' : 'ok'}">${icon(items.length ? 'alert' : 'check')}البيئة: ${items.length ? 'ناقص ' + items.map((i) => esc(i.name)).join('، ') : 'جاهزة'}</div></div>
+      <p class="muted">اضغط «حلقة جديدة» وحط السكربت والصوت. كل الإعدادات تلگاها بزر الترس فوق.</p></div>`;
+    paintIcons(body);
+  }
+}
+$('#wl-next').onclick = async () => {
+  if (WL.step >= WL_STEPS - 1) {
+    stopPoll();
+    await ts.setSettings({ onboarded: true });
+    await loadAppState();
+    $('#dlg-welcome').close();
+    showView('home');
+    return;
+  }
+  WL.step++;
+  renderWelcome();
+};
+$('#wl-back').onclick = () => ((WL.step = Math.max(0, WL.step - 1)), renderWelcome());
+$('#wl-skip').onclick = () => ((WL.step = Math.min(WL_STEPS - 1, WL.step + 1)), renderWelcome());
+$('#dlg-welcome').addEventListener('cancel', (e) => e.preventDefault());
+
+// النسخة بالشريط العلوي
+(async () => {
+  const st = await ts.appState();
+  S.version = st.version;
+  $('#app-ver').textContent = st.version ? st.version.replace(/\.0$/, '') : '';
+  // أول تشغيل بجهاز جديد: معالج البداية
+  if (st.settings && !st.settings.onboarded) openWelcome(0);
+})();

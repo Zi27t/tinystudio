@@ -1,0 +1,24 @@
+{
+  "name": "tinystudio",
+  "productName": "TinyStudio",
+  "version": "0.6.0",
+  "description": "TinyStudio: استوديو مونتاج يبني الحلقات بالكود مع Claude و Remotion",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --config electron-builder.config.js --win --publish never",
+    "dist:dir": "electron-builder --config electron-builder.config.js --win --dir --publish never",
+    "release": "node scripts/release.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.337",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.0",
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "TinyStudio"
+}

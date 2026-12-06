@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: file: http://127.0.0.1:*; media-src 'self' file: http://127.0.0.1:*; frame-src http://127.0.0.1:* http://localhost:*" />
+  <title>TinyStudio</title>
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="titlebar">
+    <div class="brand"><img class="logo-img" src="assets/icon-64.png" alt="" /><span class="brand-name">TinyStudio</span><span class="ver" id="app-ver">0.6</span></div>
+    <nav class="menubar" id="menubar"></nav>
+    <nav class="pages">
+      <button class="page-tab active" data-view="home">الحلقات</button>
+      <button class="page-tab" data-view="channel">القناة</button>
+      <button class="page-tab" id="tab-studio" data-view="studio">المونتاج</button>
+    </nav>
+    <div class="crumb" id="crumb"></div>
+    <div class="spacer"></div>
+    <button class="pill upd hidden" id="upd-pill" title="تحديث TinyStudio"><span class="dot"></span><span id="upd-text"></span></button>
+    <button class="pill" id="auth-pill"><span class="dot"></span><span id="auth-text">فحص حساب Claude…</span></button>
+    <button class="icon-btn" id="btn-settings" data-icon="settings" title="الإعدادات"></button>
+  </header>
+
+  <main class="views">
+    <section id="view-home" class="view">
+      <div class="page">
+        <div id="channel-hero" class="hero"></div>
+        <div id="engine-banner" class="banner hidden">
+          <div class="banner-text"><strong>محرك Remotion مو مثبّت</strong><span>الوضع المستقل يحتاج محرك TinyStudio. ينثبت مرة وحدة.</span></div>
+          <button class="primary" id="btn-install" data-icon="download">تجهيز المحرك</button>
+          <pre id="engine-log" class="log-box hidden"></pre>
+        </div>
+        <div class="section-head">
+          <h2>الحلقات</h2>
+          <label class="toggle hidden" id="helpers-toggle"><input type="checkbox" id="show-helpers" /> إظهار الأفلام المساعدة</label>
+          <div class="spacer"></div>
+          <button class="primary" id="btn-new" data-icon="plus">حلقة جديدة</button>
+        </div>
+        <div id="episodes" class="episodes"></div>
+      </div>
+    </section>
+
+    <section id="view-channel" class="view hidden"><div class="page" id="channel-page"></div></section>
+
+    <section id="view-studio" class="view hidden">
+      <div class="sbar">
+        <button class="icon-btn" id="btn-back" data-icon="back" title="رجوع"></button>
+        <div class="stitle"><div id="studio-title" class="t"></div><div id="studio-sub" class="s"></div></div>
+        <span class="badge" id="claude-chip">Claude جاهز</span>
+        <div class="wspaces" id="wspaces">
+          <button data-ws="edit" data-act-id="ws1">مونتاج</button>
+          <button data-ws="elements" data-act-id="ws2">عناصر</button>
+          <button data-ws="color" data-act-id="ws3">ألوان ومؤثرات</button>
+          <button data-ws="audio" data-act-id="ws4">صوت</button>
+          <button data-ws="claude" data-act-id="ws5">Claude</button>
+        </div>
+        <div class="spacer"></div>
+        <span class="save-state" id="save-state"></span>
+        <span class="usage" id="usage"></span>
+        <button class="primary hidden" id="btn-start" data-icon="sparkle">ابدأ الإنتاج</button>
+        <button class="primary hidden" id="btn-approve" data-icon="check">اعتماد الخطة</button>
+        <button class="hidden" id="btn-continue" data-icon="play">كمّل</button>
+        <button class="hidden" id="btn-pause" data-icon="pause">إيقاف مؤقت</button>
+        <button class="icon-btn" id="btn-folder" data-icon="folder" title="فتح المجلد"></button>
+        <button class="export-pill hidden" id="export-pill"><span class="ep-bar"><span id="ep-fill"></span></span><span id="ep-text">تصدير…</span></button>
+        <button class="primary" id="btn-export" data-icon="download" data-act-id="export">تصدير</button>
+      </div>
+
+      <div class="workspace" id="workspace">
+        <!-- الخصائص (Effect Controls) و Claude والطبقات والسجل والصوت -->
+        <aside class="panel side" data-panel="side">
+          <div class="ptabs" id="side-tabs">
+            <button class="ptab active" data-stab="inspector">الخصائص</button>
+            <button class="ptab" data-stab="claude">Claude <span class="dot-new hidden" id="claude-new"></span></button>
+            <button class="ptab" data-stab="layers">الطبقات</button>
+            <button class="ptab" data-stab="history">السجل</button>
+            <button class="ptab" data-stab="mixer">الصوت</button>
+          </div>
+          <div class="pbody" id="side-inspector"><div id="inspector" class="inspector"></div></div>
+          <div class="pbody chatbody hidden" id="side-claude">
+            <div id="feed" class="feed"></div>
+            <div class="composer">
+              <div class="chips" id="chips"></div>
+              <div class="target" id="target"><span id="target-text">رسالة لـ Claude</span><button class="x hidden" id="target-clear">×</button></div>
+              <div class="input-wrap"><textarea id="note" rows="2" placeholder="اكتب ملاحظتك… (Ctrl+Enter)"></textarea><button class="send" id="btn-send" data-icon="send" title="إرسال"></button></div>
+            </div>
+          </div>
+          <div class="pbody hidden" id="side-layers"><div id="layers" class="layers"></div></div>
+          <div class="pbody hidden" id="side-history"><div id="history" class="history"></div></div>
+          <div class="pbody hidden" id="side-mixer"><div id="mixer" class="mixer"></div></div>
+        </aside>
+        <div class="splitter v" data-split="side"></div>
+
+        <!-- شاشة البرنامج -->
+        <section class="panel viewer" data-panel="viewer">
+          <div class="viewer-head">
+            <span class="vh-title" id="viewer-title">البرنامج</span>
+            <span class="adv-badge hidden" id="adv-badge"><b>تعديل متقدم</b><span id="adv-ref" class="mono"></span><button class="small-btn" id="adv-exit">خروج (Esc)</button></span>
+            <div class="spacer"></div>
+            <span class="build-badge hidden" id="build-badge"><span class="mini-spin"></span>يحدّث…</span>
+            <button class="vtool" id="btn-elmode" data-icon="target" data-act-id="advanced"><span>تعديل متقدم</span></button>
+            <select id="mon-zoom" title="زوم الشاشة"><option value="fit">ملاءمة</option><option value="0.25">25%</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option></select>
+            <button class="icon-btn sm" id="btn-guides" data-icon="grid" title="خطوط الإرشاد والأثلاث"></button>
+            <button class="icon-btn sm" id="btn-safe" data-icon="frame" data-act-id="safe"></button>
+          </div>
+          <div class="viewport" id="viewport">
+            <div class="vp-stage" id="vp-stage">
+              <iframe id="player" title="المعاينة"></iframe>
+              <div class="safe hidden" id="safe"></div>
+              <div class="guides hidden" id="guides"></div>
+              <div class="xform hidden" id="xform"><div class="xh tl"></div><div class="xh tr"></div><div class="xh bl"></div><div class="xh br"></div></div>
+              <div class="elpick" id="elpick"></div>
+              <div class="elmulti" id="elmulti"></div>
+              <div class="elbox hidden" id="elbox"><span class="el-tag" id="el-tag"></span><div class="xh tl"></div><div class="xh tr"></div><div class="xh bl"></div><div class="xh br"></div><div class="xrot" title="اسحب للدوران"></div></div>
+              <div class="snapguide v hidden" id="sg-v"></div>
+              <div class="snapguide h hidden" id="sg-h"></div>
+              <textarea class="inline-edit hidden" id="inline-edit" dir="auto"></textarea>
+            </div>
+            <div class="overlay" id="player-overlay"><div class="spinner"></div><div>تجهيز المعاينة…</div></div>
+          </div>
+          <div class="transport" dir="ltr">
+            <div class="tp-side">
+              <div class="tc-big" id="tc-box" title="اضغط واكتب تايمكود للقفز (أو +30 / -30 فريم)"><span id="tc-cur">00:00:00</span></div>
+            </div>
+            <div class="tp-mid">
+              <button class="icon-btn sm" id="tp-in" data-icon="mark-in" data-act-id="markIn"></button>
+              <button class="icon-btn sm" id="tp-out" data-icon="mark-out" data-act-id="markOut"></button>
+              <span class="tsep"></span>
+              <button class="icon-btn sm" id="tp-goin" data-icon="go-in" data-act-id="goIn"></button>
+              <button class="icon-btn sm" id="tp-back" data-icon="step-back" data-act-id="frameBack"></button>
+              <button class="play" id="tp-play" data-icon="play" data-act-id="play"></button>
+              <button class="icon-btn sm" id="tp-fwd" data-icon="step-fwd" data-act-id="frameFwd"></button>
+              <button class="icon-btn sm" id="tp-goout" data-icon="go-out" data-act-id="goOut"></button>
+              <span class="tsep"></span>
+              <button class="icon-btn sm" id="tp-lift" data-icon="lift" data-act-id="lift"></button>
+              <button class="icon-btn sm" id="tp-extract" data-icon="extract" data-act-id="extract"></button>
+              <button class="icon-btn sm" id="tp-frame" data-icon="camera" data-act-id="exportFrame"></button>
+            </div>
+            <div class="tp-side end">
+              <span class="tc-total" id="tc-total">00:00:00</span>
+              <select id="tp-rate" title="سرعة التشغيل"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+              <button class="icon-btn sm" id="tp-mute" data-icon="volume" title="كتم"></button>
+            </div>
+          </div>
+        </section>
+
+        <div class="splitter h" data-split="tl"></div>
+
+        <!-- المشروع -->
+        <aside class="panel lib" data-panel="lib">
+          <div class="ptabs" id="lib-tabs">
+            <button class="ptab active" data-tab="media">الوسائط</button>
+            <button class="ptab" data-tab="elements">عناصر</button>
+            <button class="ptab" data-tab="transitions">انتقالات</button>
+            <button class="ptab" data-tab="effects">مؤثرات</button>
+            <button class="ptab" data-tab="shots">اللقطات</button>
+            <button class="ptab" data-tab="progress" id="ptab-progress">التقدم</button>
+          </div>
+          <div class="pbody" id="lib-media">
+            <div class="lib-actions"><button class="small-btn" id="btn-import" data-icon="upload" data-act-id="import">استيراد</button><span class="muted small">اسحب للتايملاين، أو دبل كلك يضيفه عند المؤشر</span></div>
+            <div class="media-grid" id="media-grid"></div>
+          </div>
+          <div class="pbody hidden" id="lib-elements"><div class="lib-hint">نصوص وألوان للتايملاين. وبوضع التعديل المتقدم: نص وأشكال وأسهم وصور ووسوم داخل اللقطة.</div><div class="elements" id="elements"></div><div class="lib-sub">قوالبي</div><div class="elements" id="templates"></div></div>
+          <div class="pbody hidden" id="lib-transitions"><div class="lib-hint">اسحب الانتقال على القطع بين لقطتين، أو دبل كلك يضيفه عند المؤشر</div><div class="elements" id="transitions-lib"></div></div>
+          <div class="pbody hidden" id="lib-effects"><div class="lib-hint">اسحب المؤثر على مقطع بالتايملاين، أو دبل كلك يطبّقه على المحدد</div><div class="elements" id="effects-lib"></div></div>
+          <div class="pbody hidden" id="lib-shots"><div class="shotlist" id="shotlist"></div></div>
+          <div class="pbody hidden" id="lib-progress"><div class="md" id="progress"></div></div>
+        </aside>
+
+        <!-- التايملاين -->
+        <section class="panel timeline" data-panel="timeline" dir="ltr">
+          <div class="tl-toolbar">
+            <div class="tc-tl" id="tc-tl">00:00:00</div>
+            <button class="tool toggle on" id="tg-snap" data-icon="magnet" data-act-id="snap"></button>
+            <button class="tool toggle on" id="tg-ripple" data-icon="ripple-mode" data-act-id="rippleMode"></button>
+            <button class="tool" id="tl-marker" data-icon="marker" data-act-id="addMarker"></button>
+            <span class="tsep"></span>
+            <button class="tool" id="tl-undo" data-icon="undo" data-act-id="undo"></button>
+            <button class="tool" id="tl-redo" data-icon="redo" data-act-id="redo"></button>
+            <div class="spacer"></div>
+            <div class="tl-banner hidden" id="tl-banner"></div>
+            <div class="render-progress hidden" id="render-progress"><span id="render-text">تصدير…</span><div class="bar"><div id="render-bar"></div></div><button class="ghost small-btn" id="btn-cancel-render">إلغاء</button></div>
+            <span class="muted small" id="tl-info"></span>
+            <button class="tool" id="tl-zoom-out" data-icon="zoom-out" data-act-id="zoomOut"></button>
+            <input type="range" id="tl-zoom" min="0" max="100" value="30" />
+            <button class="tool" id="tl-zoom-in" data-icon="zoom-in" data-act-id="zoomIn"></button>
+            <button class="tool" id="tl-fit" data-icon="fit" data-act-id="zoomFit"></button>
+          </div>
+          <div class="tl-body">
+            <div class="tl-tools" id="tl-tools">
+              <button class="tool active" data-tool="select" data-icon="pointer" data-act-id="tSelect"></button>
+              <button class="tool" data-tool="track" data-icon="track-fwd" data-act-id="tTrack"></button>
+              <button class="tool" data-tool="ripple" data-icon="ripple" data-act-id="tRipple"></button>
+              <button class="tool" data-tool="roll" data-icon="roll" data-act-id="tRoll"></button>
+              <button class="tool" data-tool="rate" data-icon="rate" data-act-id="tRate"></button>
+              <button class="tool" data-tool="razor" data-icon="razor" data-act-id="tRazor"></button>
+              <button class="tool" data-tool="slip" data-icon="slip" data-act-id="tSlip"></button>
+              <button class="tool" data-tool="slide" data-icon="slide" data-act-id="tSlide"></button>
+              <button class="tool" data-tool="pen" data-icon="pen" data-act-id="tPen"></button>
+              <button class="tool" data-tool="hand" data-icon="hand" data-act-id="tHand"></button>
+              <button class="tool" data-tool="zoom" data-icon="zoom-in" data-act-id="tZoom"></button>
+              <button class="tool" id="tl-text" data-icon="text" data-act-id="text"></button>
+            </div>
+            <div class="tl-main">
+              <div class="tl-heads" id="tl-heads"></div>
+              <div class="tl-scroll" id="tl-scroll">
+                <div class="tl-content" id="tl-content">
+                  <div class="ruler" id="ruler"><canvas id="ruler-canvas"></canvas></div>
+                  <div class="tracks" id="tracks"></div>
+                  <div class="marquee hidden" id="marquee"></div>
+                  <div class="snapline hidden" id="snapline"></div>
+                  <div class="razorline hidden" id="razorline"></div>
+                  <div class="io-range hidden" id="io-range"></div>
+                  <div class="range hidden" id="range"></div>
+                  <div class="playhead" id="playhead"><div class="ph-head"></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="tl-meters" id="tl-meters" title="مستوى الصوت"><canvas id="meter-canvas"></canvas><span class="meter-db" id="meter-db"></span></div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <div class="menu hidden" id="ctx-menu"></div>
+  <div class="menu mb-drop hidden" id="mb-drop"></div>
+  <div class="drag-tip hidden" id="drag-tip"></div>
+
+  <!-- حلقة جديدة -->
+  <dialog id="dlg-new">
+    <form method="dialog" class="dlg" onsubmit="return false">
+      <h2>حلقة جديدة</h2>
+      <p class="muted small" id="np-hint"></p>
+      <div class="grid2">
+        <label class="field"><span>العنوان أو الفكرة</span><input id="np-title" placeholder="مثال: سقوط الدولة العثمانية" /></label>
+        <label class="field" id="np-slug-field"><span>الـ slug <em>(اختياري، إنكليزي)</em></span><input id="np-slug" placeholder="ottoman_fall" dir="ltr" /></label>
+      </div>
+      <label class="field" id="np-idea-field"><span>زاوية المقطع <em>(اختياري)</em></span><textarea id="np-idea" rows="2" placeholder="شنو الفكرة الأساسية والزاوية الي تريدها"></textarea></label>
+      <label class="field"><span class="row">السكربت <button type="button" class="ghost small-btn" id="np-load-script" data-icon="file">تحميل من ملف</button></span><textarea id="np-script" rows="8" placeholder="الصق سكربت الحلقة كامل…"></textarea></label>
+      <div class="field">
+        <span class="row">الفويس أوفر <em>(بالترتيب)</em> <button type="button" class="ghost small-btn" id="np-add-vo" data-icon="plus">إضافة ملفات</button></span>
+        <div class="drop" id="np-vo-drop">اسحب ملفات الصوت هنا</div>
+        <ul class="file-list" id="np-vo-list"></ul>
+      </div>
+      <div class="field" id="np-assets-field">
+        <span class="row">صور وملفات <em>(اختياري)</em> <button type="button" class="ghost small-btn" id="np-add-assets" data-icon="plus">إضافة</button></span>
+        <ul class="file-list" id="np-assets-list"></ul>
+      </div>
+      <label class="field"><span>ملاحظات خاصة <em>(اختياري)</em></span><textarea id="np-notes" rows="2" placeholder="شخصيات مهمة، مشاهد تريدها، أشياء تتجنبها"></textarea></label>
+      <div class="field" id="np-format-field"><span>الصيغة</span><div class="seg"><label><input type="radio" name="np-format" value="horizontal" checked /> أفقي 16:9</label><label><input type="radio" name="np-format" value="vertical" /> عمودي 9:16</label><label><input type="radio" name="np-format" value="square" /> مربع 1:1</label><span class="seg-sep"></span><label><input type="radio" name="np-fps" value="30" checked /> 30fps</label><label><input type="radio" name="np-fps" value="60" /> 60fps</label></div></div>
+      <p class="error hidden" id="np-error"></p>
+      <div class="dlg-actions"><button type="button" class="ghost" id="np-cancel">إلغاء</button><button type="button" class="primary" id="np-create" data-icon="sparkle">ابدأ الحلقة</button></div>
+    </form>
+  </dialog>
+
+  <!-- التصدير -->
+  <dialog id="dlg-export" class="export-dlg">
+    <div class="ex-wrap">
+      <div class="ex-head"><h2>تصدير</h2><span class="muted small" id="ex-sub"></span><div class="spacer"></div><button class="icon-btn" id="ex-close" title="إغلاق">×</button></div>
+      <div id="ex-setup" class="ex-setup">
+        <div class="ex-presets" id="ex-presets"></div>
+        <div class="ex-grid">
+          <label class="field"><span>الصيغة</span><select id="ex-format">
+            <option value="h264">MP4 · H.264 (يوتيوب)</option><option value="h265">MP4 · H.265 / HEVC (حجم أصغر)</option><option value="prores">MOV · ProRes 422 HQ (للمونتاج)</option>
+            <option value="vp9">WebM · VP9</option><option value="gif">GIF</option><option value="mp3">MP3 · صوت بس</option><option value="wav">WAV · صوت بس</option><option value="png">PNG · صورة الفريم الحالي</option></select></label>
+          <label class="field" id="ex-enc-f"><span>المعالج</span><select id="ex-encoder"><option value="gpu">كرت الشاشة (NVIDIA NVENC)</option><option value="cpu">المعالج (x264/x265)</option></select></label>
+          <label class="field" id="ex-res-f"><span>الدقة</span><select id="ex-scale"></select></label>
+          <label class="field" id="ex-fps-f"><span>الفريمات</span><select id="ex-nth"></select></label>
+          <label class="field" id="ex-q-f"><span>الجودة</span><select id="ex-crf"><option value="16">عالية جداً</option><option value="19" selected>عالية</option><option value="23">متوازنة</option><option value="28">حجم صغير</option></select></label>
+          <label class="field" id="ex-preset-f"><span>سرعة الترميز (المعالج)</span><select id="ex-preset"><option value="ultrafast">أسرع شي</option><option value="veryfast" selected>سريع جداً</option><option value="fast">سريع</option><option value="medium">متوسط (أصغر حجم)</option><option value="slow">بطيء (أفضل ضغط)</option></select></label>
+          <label class="field"><span>النطاق</span><select id="ex-range"><option value="all">الحلقة كلها</option><option value="sel">المقطع المحدد بالمسطرة</option><option value="clip">اللقطة الحالية</option><option value="custom">من - إلى</option></select></label>
+          <div class="field" id="ex-custom-f"><span>من - إلى (د:ث:فريم)</span><div class="row2"><input id="ex-from" dir="ltr" placeholder="00:00:00" /><input id="ex-to" dir="ltr" placeholder="00:10:00" /></div></div>
+          <label class="field" id="ex-audio-f"><span>الصوت</span><select id="ex-audio"><option value="256k">مع الصوت (256k)</option><option value="320k">مع الصوت (320k)</option><option value="192k">مع الصوت (192k)</option><option value="none">بدون صوت</option></select></label>
+          <label class="field"><span>الأنوية <em id="ex-cores-v"></em></span><input type="range" id="ex-cores" min="1" max="6" step="1" /></label>
+          <label class="field ex-wide"><span>اسم الملف</span><input id="ex-name" dir="ltr" /></label>
+          <div class="field ex-wide"><span>مجلد الحفظ</span><div class="path-row"><code id="ex-dir"></code><button type="button" id="ex-pick" data-icon="folder">تغيير</button></div></div>
+        </div>
+        <div class="ex-checks"><label class="check"><input type="checkbox" id="ex-cache" checked /> استخدم الأجزاء الجاهزة (يعيد بس الي تغيّر)</label><label class="check"><input type="checkbox" id="ex-open" checked /> افتح المجلد لما يخلص</label></div>
+        <div class="ex-foot"><div class="ex-summary" id="ex-summary"></div><div class="spacer"></div><button class="ghost hidden" id="ex-channel">رندر القناة (الكود)</button><button class="ghost hidden" id="ex-bake">ثبّت المونتاج بالكود</button><button class="primary big" id="ex-start" data-icon="download">ابدأ التصدير</button></div>
+      </div>
+      <div id="ex-progress" class="ex-progress hidden">
+        <div class="ex-ring"><div class="ex-pct" id="ex-pct">0%</div><div class="ex-stage" id="ex-stage">تجهيز…</div></div>
+        <div class="ex-bar"><div id="ex-fill"></div></div>
+        <div class="ex-stats">
+          <div><span>الوقت الباقي</span><b id="ex-eta">—</b></div>
+          <div><span>الوقت المنقضي</span><b id="ex-elapsed">0:00</b></div>
+          <div><span>السرعة</span><b id="ex-speed">—</b></div>
+          <div><span>الفريمات</span><b id="ex-frames">—</b></div>
+          <div><span>الأجزاء</span><b id="ex-chunks">—</b></div>
+        </div>
+        <div class="ex-file mono" id="ex-file"></div>
+        <pre class="ex-log hidden" id="ex-log"></pre>
+        <div class="ex-foot"><button class="ghost" id="ex-hide">إخفاء (يكمّل بالخلفية)</button><div class="spacer"></div><button id="ex-cancel">إلغاء التصدير</button><button class="hidden" id="ex-again">تصدير ثاني</button><button class="hidden" id="ex-folder" data-icon="folder">فتح المجلد</button><button class="primary hidden" id="ex-openfile" data-icon="play">فتح الملف</button></div>
+      </div>
+    </div>
+  </dialog>
+
+
+  <!-- سؤال نصي -->
+  <dialog id="dlg-ask" class="small-dlg">
+    <div class="dlg"><h2 id="ask-title"></h2><input id="ask-input" dir="auto" />
+      <div class="dlg-actions"><button type="button" class="primary" id="ask-ok">تمام</button><button type="button" class="ghost" id="ask-cancel">إلغاء</button></div></div>
+  </dialog>
+
+  <!-- السرعة والمدة -->
+  <dialog id="dlg-speed" class="small-dlg">
+    <div class="dlg">
+      <h2>السرعة والمدة <span class="muted small" id="sp-info"></span></h2>
+      <div class="grid2">
+        <label class="field"><span>السرعة %</span><input id="sp-speed" type="number" min="10" max="800" step="1" dir="ltr" /></label>
+        <label class="field"><span>المدة (ثانية)</span><input id="sp-dur" type="number" min="0.05" step="0.05" dir="ltr" /></label>
+      </div>
+      <label class="check"><input type="checkbox" id="sp-reverse" /> عكس الاتجاه (للقطات)</label>
+      <label class="check"><input type="checkbox" id="sp-ripple" checked /> اسحب المقاطع الي بعده (Ripple)</label>
+      <div class="dlg-actions"><button type="button" class="primary" id="sp-ok">تطبيق</button><button type="button" class="ghost" id="sp-cancel">إلغاء</button></div>
+    </div>
+  </dialog>
+
+  <!-- محرر الاختصارات -->
+  <dialog id="dlg-keys" class="keys-dlg">
+    <div class="dlg">
+      <div class="ke-head"><h2>اختصارات الكيبورد</h2><div class="spacer"></div>
+        <label class="field ke-preset"><select id="ke-preset"><option value="adobe">أدوبي بريمير (افتراضي)</option><option value="legacy">TinyStudio 0.4</option></select></label>
+        <button class="icon-btn" id="ke-close" title="إغلاق">×</button></div>
+      <div class="ke-tools"><input id="ke-search" placeholder="بحث بالاسم أو الاختصار… (مثلاً Ctrl+K)" /><button class="ghost small-btn" id="ke-reset-all">رجّع كل الافتراضي</button></div>
+      <div class="ke-list" id="ke-list"></div>
+      <p class="muted small">+ يضيف اختصار (اضغط المفاتيح بعدها). اضغط على الاختصار يحذفه. الأحمر يعني نفس الاختصار لأمرين.</p>
+    </div>
+  </dialog>
+
+  <!-- النسخ الاحتياطية -->
+  <dialog id="dlg-backups" class="small-dlg">
+    <div class="dlg">
+      <h2>النسخ الاحتياطية للمونتاج</h2>
+      <p class="muted small">TinyStudio يحفظ نسخة من edit.json كل كم دقيقة أثناء الشغل (آخر 30 نسخة). الاسترجاع ينضاف للتراجع، فتگدر ترجع منه بـ Ctrl+Z.</p>
+      <div class="bk-list" id="bk-list"></div>
+      <div class="dlg-actions"><button type="button" class="ghost" id="bk-close">إغلاق</button></div>
+    </div>
+  </dialog>
+
+  <!-- الترجمة التلقائية -->
+  <dialog id="dlg-captions" class="small-dlg">
+    <div class="dlg">
+      <h2>ترجمة تلقائية من الصوت</h2>
+      <p class="muted small">faster-whisper يسمع الصوت ويكتب الكلام على مسار نصوص جديد، وكل جملة مقطع نص تگدر تعدّله أو تحذفه.</p>
+      <label class="field"><span>الصوت</span><select id="cap-src"></select></label>
+      <div class="grid2">
+        <label class="field"><span>اللغة</span><select id="cap-lang"><option value="ar">العربية</option><option value="en">English</option><option value="">تلقائي</option></select></label>
+        <label class="field"><span>الدقة</span><select id="cap-model"><option value="large-v3-turbo" selected>سريع ودقيق (large-v3-turbo)</option><option value="medium">متوسط (medium)</option><option value="large-v3">أعلى دقة (large-v3)</option><option value="small">أسرع شي (small)</option></select></label>
+      </div>
+      <div class="grid2">
+        <label class="field"><span>أقصى كلمات بالسطر</span><input id="cap-words" type="number" min="2" max="20" value="7" dir="ltr" /></label>
+        <label class="field"><span>المدى</span><select id="cap-range"><option value="all">الحلقة كلها</option><option value="io">بين In و Out</option></select></label>
+      </div>
+      <div class="cap-status muted small" id="cap-status"></div>
+      <div class="dlg-actions"><button type="button" class="primary" id="cap-start" data-icon="sparkle">ابدأ</button><button type="button" class="ghost" id="cap-close">إغلاق</button></div>
+    </div>
+  </dialog>
+
+  <!-- الإعدادات -->
+  <dialog id="dlg-settings" class="settings-dlg">
+    <div class="st-wrap">
+      <aside class="st-nav" id="st-tabs">
+        <div class="st-brand"><img src="assets/icon-64.png" alt="" /><div><b>TinyStudio</b><span id="st-ver"></span></div></div>
+        <button class="on" data-st="general" data-icon="settings">عام</button>
+        <button data-st="claude" data-icon="sparkle">حساب Claude</button>
+        <button data-st="channel" data-icon="building">القناة</button>
+        <button data-st="env" data-icon="tool">البيئة</button>
+        <button data-st="updates" data-icon="download">التحديثات <span class="dot-new hidden" id="st-upd-dot"></span></button>
+      </aside>
+      <div class="st-main">
+        <section class="st-page" data-page="general">
+          <h2>عام</h2>
+          <div class="field"><span>الثيم</span><div class="theme-pick" id="st-theme">
+            <button type="button" data-theme="black"><i class="tp-black"></i>أسود</button>
+            <button type="button" data-theme="gray"><i class="tp-gray"></i>رصاصي</button>
+            <button type="button" data-theme="white"><i class="tp-white"></i>أبيض</button></div></div>
+          <div class="field"><span>اختصارات الكيبورد</span><div class="path-row"><span id="st-keys">أدوبي بريمير</span><button type="button" id="st-keys-edit" data-icon="settings">تعديل الاختصارات</button></div></div>
+          <label class="check"><input type="checkbox" id="st-autoupdate" checked /> أفحص التحديثات وأنزّلها تلقائياً</label>
+          <div class="field"><span>مجلد TinyStudio</span><div class="path-row"><code id="st-root">—</code><button type="button" id="st-pick-root" data-icon="folder">اختيار</button></div><small class="muted">هنا تنحفظ جلسات Claude ومحرك Remotion، وحلقات «بدون قناة».</small></div>
+        </section>
+
+        <section class="st-page hidden" data-page="claude">
+          <h2>حساب Claude</h2>
+          <p class="muted small">كل شخص يستخدم حسابه. تسجيل الدخول يفتح المتصفح على حساب Claude مالتك، وينحفظ بجهازك بس.</p>
+          <div class="field"><span>الحساب</span><div class="path-row"><span id="st-auth">…</span><button type="button" id="st-login" data-icon="sparkle">تسجيل الدخول بحسابي</button><button type="button" class="ghost" id="st-auth-refresh" data-icon="refresh">تحديث</button></div></div>
+          <label class="field"><span>مفتاح API <em>(بديل عن تسجيل الدخول، من console.anthropic.com)</em></span><div class="path-row"><input id="st-apikey" type="password" placeholder="اتركه فارغ إذا تستخدم حسابك" /><button type="button" class="ghost hidden" id="st-apikey-clear">حذف المفتاح</button></div></label>
+          <div class="grid2">
+            <label class="field"><span>الموديل</span><select id="st-model"><option value="claude-opus-5-5">Opus 5.5: أفضل جودة</option><option value="claude-sonnet-5-5">Sonnet 5.5: أسرع وأوفر</option><option value="claude-haiku-5-5">Haiku 5.5: الأوفر</option><option value="claude-fable-5-2">Fable 5.2: الأقوى والأغلى</option></select></label>
+            <label class="field"><span>مستوى التفكير</span><select id="st-effort"><option value="low">منخفض (أوفر)</option><option value="medium">متوسط</option><option value="high">عالي</option><option value="xhigh">عالي جداً</option></select></label>
+          </div>
+          <label class="check"><input type="checkbox" id="st-approve" /> بحلقات قنوات الستايل: أراجع خطة اللقطات قبل البناء</label>
+          <label class="check"><input type="checkbox" id="st-useskills" /> أضيف سكلز عامة من Claude Code مالتي (سكلز القناة تنضاف تلقائياً)</label>
+          <div class="field" id="st-skills-box"><span class="row">السكلز العامة <em id="st-skills-count"></em></span><input id="st-skills-search" placeholder="بحث…" /><div class="skills-list" id="st-skills"></div></div>
+        </section>
+
+        <section class="st-page hidden" data-page="channel">
+          <h2>القناة</h2>
+          <div class="field"><span>مجلد القناة</span><div class="path-row"><code id="st-channel">—</code><button type="button" id="st-pick-channel" data-icon="folder">اختيار</button><button type="button" id="st-ch-new" data-icon="plus">قناة جديدة</button></div><small class="muted" id="st-mode"></small></div>
+          <div class="ch-type" id="st-ch-type"></div>
+          <div id="st-ch-config" class="hidden">
+            <div class="grid2">
+              <label class="field"><span>اسم القناة</span><input id="st-ch-name" /></label>
+              <label class="field"><span>الصيغة الافتراضية</span><select id="st-ch-format"><option value="horizontal">أفقي 16:9 (يوتيوب)</option><option value="vertical">عمودي 9:16 (شورتس وريلز)</option><option value="square">مربع 1:1</option></select></label>
+            </div>
+            <div class="grid2">
+              <label class="field"><span>الفريمات</span><select id="st-ch-fps"><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
+              <div class="field"><span>تعليمات وستايل القناة</span><button type="button" id="st-ch-guide" data-icon="file">فتح CLAUDE.md</button></div>
+            </div>
+            <label class="field"><span>وصف قصير</span><input id="st-ch-desc" placeholder="شنو تقدم القناة" /></label>
+          </div>
+          <div class="field"><span>قنوات سابقة</span><div class="recent-list" id="st-recent"></div></div>
+        </section>
+
+        <section class="st-page hidden" data-page="env">
+          <h2>البيئة</h2>
+          <p class="muted small">البرامج الي يحتاجها TinyStudio وClaude على هذا الجهاز. الناقص يتثبت بضغطة (بـ winget)، وبعضها يطلب موافقة ويندوز.</p>
+          <div class="env-box" id="st-env"></div>
+        </section>
+
+        <section class="st-page hidden" data-page="updates">
+          <h2>التحديثات</h2>
+          <div class="upd-box" id="st-upd"></div>
+        </section>
+
+        <div class="dlg-actions st-foot"><button type="button" class="primary" id="st-save">حفظ</button><button type="button" class="ghost" id="st-cancel">إغلاق</button></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- معالج البداية -->
+  <dialog id="dlg-welcome" class="welcome-dlg">
+    <div class="wl-wrap">
+      <aside class="wl-steps">
+        <div class="wl-logo"><img src="assets/icon.png" alt="" /><b>TinyStudio</b><span id="wl-ver"></span></div>
+        <ol id="wl-steps"><li data-s="0">أهلاً</li><li data-s="1">حساب Claude</li><li data-s="2">قناتك</li><li data-s="3">البيئة</li><li data-s="4">جاهز</li></ol>
+      </aside>
+      <div class="wl-main">
+        <div class="wl-body" id="wl-body"></div>
+        <div class="wl-foot"><button type="button" class="ghost" id="wl-back">رجوع</button><div class="spacer"></div><button type="button" class="ghost" id="wl-skip">أسوّيها بعدين</button><button type="button" class="primary" id="wl-next">التالي</button></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- قناة جديدة -->
+  <dialog id="dlg-newch" class="small-dlg">
+    <form method="dialog" class="dlg" onsubmit="return false">
+      <h2>قناة جديدة</h2>
+      <p class="muted small">TinyStudio يسوي مجلد للقناة بيه ملف تعليمات (CLAUDE.md) بالستايل الي تكتبه، ومجلدات للخطوط والصور والموسيقى والسكلز. Claude يلتزم بيها بكل حلقة، وتگدر تعدّلها بعدين.</p>
+      <div class="grid2">
+        <label class="field"><span>اسم القناة</span><input id="nc-name" placeholder="مثال: حكايات الأجداد" /></label>
+        <label class="field"><span>الصيغة</span><select id="nc-format"><option value="horizontal">أفقي 16:9</option><option value="vertical">عمودي 9:16</option></select></label>
+      </div>
+      <label class="field"><span>عن القناة <em>(شنو تقدم، ولمن)</em></span><input id="nc-desc" /></label>
+      <label class="field"><span>الستايل البصري</span><textarea id="nc-look" rows="2" placeholder="مثلاً: رسوم مسطحة بألوان دافئة، ورق قديم، خرائط بسيطة، شخصيات كرتونية"></textarea></label>
+      <div class="grid2">
+        <label class="field"><span>الألوان <em>(اختياري)</em></span><input id="nc-colors" placeholder="#1B1B1F، #E5A84F" dir="auto" /></label>
+        <label class="field"><span>الفريمات</span><select id="nc-fps"><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
+      </div>
+      <label class="field"><span>الإيقاع <em>(اختياري)</em></span><input id="nc-pacing" placeholder="مثلاً: لقطة كل 3 إلى 5 ثواني" /></label>
+      <div class="field"><span>وين أحفظ القناة</span><div class="path-row"><code id="nc-parent">—</code><button type="button" id="nc-pick" data-icon="folder">اختيار</button></div></div>
+      <p class="error hidden" id="nc-error"></p>
+      <div class="dlg-actions"><button type="button" class="primary" id="nc-create" data-icon="sparkle">سوّي القناة</button><button type="button" class="ghost" id="nc-cancel">إلغاء</button></div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="core.js"></script>
+  <script src="timeline.js"></script>
+  <script src="panels.js"></script>
+  <script src="elements.js"></script>
+  <script src="exportui.js"></script>
+  <script src="tools.js"></script>
+  <script src="advanced.js"></script>
+  <script src="extras.js"></script>
+  <script src="layout.js"></script>
+  <script src="app.js"></script>
+  <script src="setup.js"></script>
+  <script src="keys.js"></script>
+</body>
+</html>

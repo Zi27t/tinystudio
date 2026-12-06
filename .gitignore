@@ -1,0 +1,6 @@
+node_modules/
+dist/
+template/out/
+*.log
+RELEASE_NOTES.md
+.tinystudio/

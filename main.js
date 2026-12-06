@@ -1,0 +1,733 @@
+// TinyStudio 0.2: العملية الرئيسية
+// وضعين: «استوديو القناة» (القناة بيها محرك وأفلام وخط إنتاج: نشتغل داخلها) و«مستقل» (مشاريع TinyStudio)
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage } = require('electron');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const engine = require('./lib/engine');
+const projects = require('./lib/projects');
+const channel = require('./lib/channel');
+const media = require('./lib/media');
+const { Preview } = require('./lib/preview');
+const edl = require('./lib/edl');
+const exporter = require('./lib/exporter');
+const { ClaudeSession, authStatus, openLogin } = require('./lib/claude');
+const envsetup = require('./lib/envsetup');
+const updater = require('./lib/updater');
+const { unpacked } = require('./lib/env');
+
+let win = null;
+// للتجربة: مجلد إعدادات منفصل (يشتغل مثل جهاز صديق جديد بدون ما يلمس إعداداتك)
+if (process.env.TS_USER_DATA) app.setPath('userData', process.env.TS_USER_DATA);
+
+// ---------- الإعدادات ----------
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+
+function defaultSettings() {
+  const skills = projects.listSkills();
+  return {
+    channelDir: '',
+    // مو داخل Documents لأن غالباً مربوط بـ OneDrive، والمحرك بيه آلاف الملفات
+    projectsRoot: process.env.TINYSTUDIO_PROJECTS_ROOT || path.join(os.homedir(), 'TinyStudio'),
+    model: 'claude-opus-5-5',
+    effort: 'high',
+    approvePlan: true,
+    useUserSkills: true,
+    // سكلز عامة تفيد حلقة Remotion عربية (سكلز القناة نفسها تنضاف تلقائياً بوضع الاستوديو)
+    skills: [
+      'remotion-best-practices',
+      'arabic-motion-graphics',
+      'remotion-maps',
+      'map-animation',
+      'kinetic-typography',
+      'animation-principles',
+      'shot-composition',
+      'timing-mastery',
+      'remotion-captions',
+    ].filter((s) => skills.includes(s)),
+    apiKeyEnc: '',
+    autoUpdate: true,
+    onboarded: false,
+    recentChannels: [],
+  };
+}
+
+let settings = null;
+function loadSettings() {
+  try {
+    settings = { ...defaultSettings(), ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) };
+  } catch {
+    settings = defaultSettings();
+  }
+  return settings;
+}
+function saveSettings() {
+  fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
+  fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2));
+}
+function apiKey() {
+  if (!settings.apiKeyEnc) return '';
+  try {
+    return safeStorage.decryptString(Buffer.from(settings.apiKeyEnc, 'base64'));
+  } catch {
+    return '';
+  }
+}
+const runtimeSettings = () => ({ ...settings, apiKey: apiKey() });
+function publicSettings() {
+  const { apiKeyEnc, ...rest } = settings;
+  return { ...rest, hasApiKey: !!apiKeyEnc };
+}
+
+// ---------- القناة ----------
+let profile = null;
+function scanChannel() {
+  profile = settings.channelDir ? channel.detect(settings.channelDir) : null;
+  return profile;
+}
+const studioMode = () => !!(profile && profile.mode === 'studio');
+const styleMode = () => !!(profile && profile.mode === 'style');
+const modeName = () => (studioMode() ? 'studio' : styleMode() ? 'style' : 'standalone');
+// حلقات قناة الستايل تنحفظ داخل مجلد القناة نفسه، وبدون قناة بمجلد TinyStudio
+const episodesRoot = () => (styleMode() ? profile.episodesDir : settings.projectsRoot);
+function rememberChannel(dir) {
+  if (!dir) return;
+  const list = (settings.recentChannels || []).filter((d) => d.toLowerCase() !== dir.toLowerCase());
+  settings.recentChannels = [dir, ...list].slice(0, 8);
+}
+// سكلز قناة الستايل تنسخ لمشروع الحلقة حتى Claude Code يحملها كسكلز مشروع
+function syncChannelSkills(projectDir) {
+  if (!styleMode()) return [];
+  const src = path.join(profile.dir, '.claude', 'skills');
+  const names = [];
+  try {
+    for (const n of fs.readdirSync(src)) {
+      const from = path.join(src, n);
+      if (!fs.existsSync(path.join(from, 'SKILL.md'))) continue;
+      fs.cpSync(from, path.join(projectDir, '.claude', 'skills', n), { recursive: true, force: true });
+      names.push(n);
+    }
+  } catch {}
+  return names;
+}
+function projectFonts(dir) {
+  try {
+    return fs
+      .readdirSync(path.join(dir, 'public', 'fonts'))
+      .filter((n) => /\.(ttf|otf|woff2?)$/i.test(n))
+      .map((n) => ({ path: path.join(dir, 'public', 'fonts', n), family: 'TS ' + n.replace(/\.[^.]+$/, '').replace(/[-_](VF|Regular|Bold|SemiBold|Medium|Light|Black)$/i, '') }));
+  } catch {
+    return [];
+  }
+}
+function channelKey() {
+  const h = crypto.createHash('sha1').update(String(profile.dir).toLowerCase()).digest('hex').slice(0, 8);
+  return `${path.basename(profile.dir).replace(/[^\w-]/g, '_')}-${h}`;
+}
+const sessionsRoot = () => path.join(settings.projectsRoot, 'sessions', channelKey());
+
+function publicProfile() {
+  if (!profile) return null;
+  return { ...profile, skills: profile.skills };
+}
+
+// ---------- الحلقة المفتوحة ----------
+let current = null; // { mode, id, title, session, watchers[], logFile, slugBound }
+const preview = new Preview((s) => send('preview:status', s));
+
+function send(ch, payload) {
+  if (win && !win.isDestroyed()) win.webContents.send(ch, payload);
+}
+
+function appendLog(entry) {
+  if (!current) return;
+  try {
+    fs.mkdirSync(path.dirname(current.logFile), { recursive: true });
+    fs.appendFileSync(current.logFile, JSON.stringify({ t: Date.now(), ...entry }) + '\n');
+  } catch {}
+}
+function readLog(file, max = 400) {
+  try {
+    return fs
+      .readFileSync(file, 'utf8')
+      .trim()
+      .split('\n')
+      .slice(-max)
+      .map((l) => JSON.parse(l));
+  } catch {
+    return [];
+  }
+}
+
+function watchFile(dir, names, cb) {
+  let timer = null;
+  try {
+    return fs.watch(dir, (ev, file) => {
+      if (!names.includes(file)) return;
+      clearTimeout(timer);
+      timer = setTimeout(cb, 200);
+    });
+  } catch {
+    return null;
+  }
+}
+
+function closeEpisode() {
+  if (!current) return;
+  (current.watchers || []).forEach((w) => {
+    try {
+      w && w.close();
+    } catch {}
+  });
+  current.session && current.session.close();
+  preview.close();
+  engine.cancelRender();
+  exporter.cancel();
+  current = null;
+}
+
+function makeSession(opts) {
+  return new ClaudeSession({
+    getSettings: runtimeSettings,
+    engineRoot: settings.projectsRoot,
+    channel: profile,
+    onEvent: (e) => {
+      if (e.type === 'slug') return bindSlug(e.slug);
+      appendLog(e);
+      send('claude:event', e);
+    },
+    onState: (s) => send('claude:state', s),
+    ...opts,
+  });
+}
+
+// حلقة جديدة بوضع الاستوديو: أول ما Claude يختار الـ slug نربط الجلسة بالفيلم
+function bindSlug(slug) {
+  if (!current || current.mode !== 'studio' || current.slugBound) return;
+  current.slugBound = true;
+  const target = path.join(sessionsRoot(), slug);
+  current.session.moveMeta(target);
+  current.logFile = path.join(current.session.metaDir, 'log.jsonl');
+  current.id = slug;
+  attachStudioWatchers(slug);
+  openFilmPreview(slug);
+  send('episode:bound', { id: slug, episode: channel.episode(profile, slug) });
+}
+
+function attachStudioWatchers(slug) {
+  const dir = path.join(profile.filmsDir, slug);
+  const push = () => {
+    if (current && current.id === slug) send('episode:progress', { progress: channel.readProgress(profile, slug), episode: channel.episode(profile, slug) });
+  };
+  if (fs.existsSync(dir)) current.watchers.push(watchFile(dir, ['PROGRESS.md', '.status', 'film.json'], push));
+}
+
+async function filmAudio(slug) {
+  const files = channel.audioSources(profile, slug);
+  const fps = profile.fps || 60;
+  const out = [];
+  let from = 0;
+  for (const f of files) {
+    const dur = Math.round((await media.duration(f)) * fps);
+    out.push({ file: f, from, dur });
+    from += dur;
+  }
+  return out;
+}
+
+const SYSTEM_FONTS = ['Segoe UI', 'Tahoma', 'Arial', 'Sakkal Majalla', 'Traditional Arabic', 'Simplified Arabic'];
+
+// يراقب edit.json: إذا Claude عدّله نبلّغ الواجهة
+function watchEdl() {
+  if (!current || !current.edlFile) return;
+  const dir = path.dirname(current.edlFile);
+  fs.mkdirSync(dir, { recursive: true });
+  current.watchers.push(
+    watchFile(dir, [path.basename(current.edlFile)], () => {
+      try {
+        const txt = fs.readFileSync(current.edlFile, 'utf8');
+        if (txt === current.edlWritten) return;
+        const e = JSON.parse(txt);
+        preview.allow(edl.mediaOf(e));
+        send('edl:changed', e);
+      } catch {}
+    }),
+  );
+}
+
+async function openFilmPreview(slug) {
+  if (!profile.canPreview) {
+    send('preview:status', { state: 'error', errors: ['محرك القناة ما بيه @remotion/player أو esbuild، فالمعاينة ما تشتغل.'] });
+    return;
+  }
+  const audio = await filmAudio(slug);
+  await preview.ensureServer();
+  preview.allow(audio.map((a) => a.file));
+  const fonts = (profile.fonts || []).map((f) => ({ family: f.family, url: `${preview.base}/${f.file}` }));
+  const target = { kind: 'film', engineDir: profile.engineDir, slug, fontGate: profile.fontGate };
+  if (current && current.id === slug) {
+    Object.assign(current, { audio, fonts, target, edlFile: path.join(profile.filmsDir, slug, 'tinystudio', 'edit.json') });
+    watchEdl();
+  }
+  try {
+    await preview.open(target, fonts);
+  } catch (e) {
+    send('preview:status', { state: 'error', errors: [String(e.message || e)] });
+  }
+}
+
+async function openStudioEpisode(id) {
+  const isNew = id.startsWith('new-');
+  const metaDir = path.join(sessionsRoot(), id);
+  const ep = isNew ? null : channel.episode(profile, id);
+  current = {
+    mode: 'studio',
+    id,
+    title: ep ? ep.title : 'حلقة جديدة',
+    watchers: [],
+    slugBound: !isNew,
+    logFile: path.join(metaDir, 'log.jsonl'),
+  };
+  current.session = makeSession({ mode: 'studio', metaDir, title: current.title });
+  if (!isNew) {
+    attachStudioWatchers(id);
+    openFilmPreview(id);
+  }
+  return {
+    mode: 'studio',
+    id,
+    title: current.title,
+    episode: ep,
+    progress: isNew ? '' : channel.readProgress(profile, id),
+    log: readLog(current.logFile),
+    usage: current.session.usage(),
+    state: current.session.state,
+    fps: profile.fps || 60,
+  };
+}
+
+async function openStandalone(id) {
+  const dir = path.join(episodesRoot(), 'projects', id);
+  const manifest = projects.readManifest(dir);
+  if (!manifest) throw new Error('ما لگيت المشروع');
+  const pfonts = projectFonts(dir);
+  current = { mode: 'standalone', id, dir, title: manifest.title, watchers: [], logFile: path.join(dir, '.tinystudio', 'log.jsonl') };
+  current.session = makeSession({ mode: 'standalone', projectDir: dir, metaDir: path.join(dir, '.tinystudio'), title: manifest.title, channelSkills: syncChannelSkills(dir), fonts: pfonts.map((f) => f.family) });
+  current.watchers.push(
+    watchFile(dir, ['tinystudio.json'], () => {
+      const m = projects.readManifest(dir);
+      if (m && current && current.dir === dir) send('manifest', m);
+    }),
+  );
+  const fps = manifest.fps || 30;
+  let from = 0;
+  current.audio = (manifest.voiceover || []).map((v) => {
+    const a = { file: path.join(dir, 'public', v.file), from, dur: Math.ceil((v.durationSec || 0) * fps) };
+    from += a.dur;
+    return a;
+  });
+  current.fonts = [];
+  current.target = { kind: 'project', engineDir: settings.projectsRoot, projectDir: dir };
+  current.edlFile = path.join(dir, 'edit.json');
+  watchEdl();
+  const cur = current;
+  preview.ensureServer().then(() => {
+    preview.allow([...cur.audio.map((a) => a.file), ...pfonts.map((f) => f.path)]);
+    cur.fonts = pfonts.map((f) => ({ family: f.family, url: `${preview.base}/__f/${encodeURIComponent(f.path)}` }));
+    return preview.open(cur.target, cur.fonts);
+  }).catch((e) => send('preview:status', { state: 'error', errors: [String(e.message || e)] }));
+  return {
+    mode: 'standalone',
+    id,
+    title: manifest.title,
+    manifest,
+    log: readLog(current.logFile),
+    usage: current.session.usage(),
+    state: current.session.state,
+    fps: manifest.fps || 30,
+  };
+}
+
+function writeManifest(dir, manifest) {
+  const file = path.join(dir, 'tinystudio.json');
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(manifest, null, 2));
+  fs.renameSync(tmp, file);
+}
+
+function episodeCard(input) {
+  const vo = (input.vo || []).map((p) => `"${p}"`).join(' ');
+  return [
+    '## بطاقة الحلقة',
+    '```text',
+    `العنوان أو الفكرة: ${input.title}${input.idea ? `\n${input.idea}` : ''}`,
+    `الـ slug (اختياري): ${input.slug || ''}`,
+    `ملفات الفويس أوفر (بالترتيب): ${vo}`,
+    `ملاحظات خاصة (اختياري): ${input.notes || ''}`,
+    'السكربت:',
+    input.script,
+    '```',
+  ].join('\n');
+}
+
+// ---------- IPC ----------
+function registerIpc() {
+  ipcMain.handle('settings:get', () => {
+    loadSettings();
+    return publicSettings();
+  });
+  ipcMain.handle('settings:set', (_e, patch) => {
+    const p = { ...patch };
+    if ('apiKey' in p) {
+      const k = String(p.apiKey || '').trim();
+      settings.apiKeyEnc = k && safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(k).toString('base64') : '';
+      delete p.apiKey;
+    }
+    delete p.apiKeyEnc;
+    const channelChanged = p.channelDir !== undefined && p.channelDir !== settings.channelDir;
+    settings = { ...settings, ...p };
+    if (channelChanged) rememberChannel(settings.channelDir);
+    saveSettings();
+    if (channelChanged) {
+      closeEpisode();
+      scanChannel();
+    }
+    return publicSettings();
+  });
+
+  ipcMain.handle('app:state', () => ({ settings: publicSettings(), channel: publicProfile(), mode: modeName(), version: app.getVersion(), packaged: app.isPackaged }));
+  ipcMain.handle('channel:scan', () => {
+    scanChannel();
+    return { channel: publicProfile(), mode: modeName() };
+  });
+  // قناة جديدة: مجلد ستايل جاهز (تعليمات، خطوط، ملفات، سكلز)
+  ipcMain.handle('channel:create', (_e, { parent, info }) => {
+    const dir = channel.scaffold(parent, info);
+    settings.channelDir = dir;
+    rememberChannel(dir);
+    saveSettings();
+    closeEpisode();
+    scanChannel();
+    return { dir, channel: publicProfile(), mode: modeName() };
+  });
+  ipcMain.handle('channel:config', (_e, cfg) => {
+    if (!profile) return null;
+    channel.saveConfig(profile.dir, cfg);
+    scanChannel();
+    return { channel: publicProfile(), mode: modeName() };
+  });
+  ipcMain.handle('channel:openGuide', () => {
+    if (!profile) return false;
+    const f = ['CLAUDE.md', 'STYLE.md', 'README.md'].map((n) => path.join(profile.dir, n)).find((p) => fs.existsSync(p));
+    if (f) shell.openPath(f);
+    return !!f;
+  });
+
+  // ---------- البيئة ----------
+  ipcMain.handle('env:check', () => envsetup.check(settings.projectsRoot));
+  ipcMain.handle('env:install', (_e, id) => envsetup.install(id, settings.projectsRoot, (l) => send('env:log', { id, line: l })));
+
+  // ---------- التحديثات ----------
+  ipcMain.handle('update:state', () => updater.getState());
+  ipcMain.handle('update:check', () => updater.check());
+  ipcMain.handle('update:install', () => updater.install());
+  ipcMain.handle('app:openExternal', (_e, url) => /^https:\/\//.test(String(url)) && shell.openExternal(url));
+
+  ipcMain.handle('dialog:folder', async (_e, title) => {
+    const r = await dialog.showOpenDialog(win, { title, properties: ['openDirectory', 'createDirectory'] });
+    return r.canceled ? null : r.filePaths[0];
+  });
+  ipcMain.handle('dialog:files', async (_e, { title, kind }) => {
+    const filters =
+      kind === 'audio'
+        ? [{ name: 'ملفات صوت', extensions: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac'] }]
+        : kind === 'text'
+          ? [{ name: 'نص', extensions: ['txt', 'md'] }]
+          : [{ name: 'صور وفيديو وصوت', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'mp4', 'webm', 'mov', 'mp3', 'wav'] }];
+    const r = await dialog.showOpenDialog(win, { title, filters, properties: kind === 'text' ? ['openFile'] : ['openFile', 'multiSelections'] });
+    return r.canceled ? [] : r.filePaths;
+  });
+  ipcMain.handle('file:readText', (_e, p) => fs.readFileSync(p, 'utf8'));
+  ipcMain.handle('file:open', (_e, p) => shell.openPath(p));
+  ipcMain.handle('file:reveal', (_e, p) => shell.showItemInFolder(p));
+  ipcMain.handle('media:duration', (_e, p) => media.duration(p));
+
+  ipcMain.handle('engine:status', () => ({ installed: engine.isInstalled(settings.projectsRoot), root: settings.projectsRoot }));
+  ipcMain.handle('engine:install', () => engine.install(settings.projectsRoot, (l) => send('engine:log', l)));
+
+  ipcMain.handle('auth:status', () => authStatus(runtimeSettings()));
+  ipcMain.handle('auth:login', () => openLogin());
+  ipcMain.handle('skills:list', () => projects.listSkills());
+
+  ipcMain.handle('episodes:list', () =>
+    studioMode() ? channel.listEpisodes(profile) : projects.list(episodesRoot()).map((p) => ({ ...p, isMain: true, status: p.shotsTotal && p.shotsDone === p.shotsTotal ? 'done' : 'active' })),
+  );
+
+  ipcMain.handle('episode:create', (_e, input) => {
+    if (studioMode()) return { id: `new-${Date.now()}`, mode: 'studio', input };
+    const extra = styleMode() ? { fonts: (profile.styleFonts || []).map((f) => f.path), fps: input.fps || profile.fps, format: input.format || profile.config.format } : {};
+    return { ...projects.create(episodesRoot(), { ...input, ...extra }), mode: 'standalone' };
+  });
+  ipcMain.handle('episode:open', async (_e, id) => {
+    closeEpisode();
+    return studioMode() && !id.startsWith('ep-') ? openStudioEpisode(id) : openStandalone(id);
+  });
+  ipcMain.handle('episode:close', () => closeEpisode());
+  ipcMain.handle('episode:reveal', () => {
+    if (!current) return;
+    if (current.mode === 'studio') shell.openPath(current.slugBound ? path.join(profile.filmsDir, current.id) : profile.dir);
+    else shell.openPath(current.dir);
+  });
+  // أول رسالة لحلقة جديدة بوضع الاستوديو: برومت القناة نفسه + بطاقة الحلقة
+  ipcMain.handle('episode:startStudio', async (_e, input) => {
+    if (!current || current.mode !== 'studio') return false;
+    const prompt = profile.promptFile ? fs.readFileSync(profile.promptFile, 'utf8') : '';
+    const text = `${prompt}\n\n${episodeCard(input)}`;
+    const entry = { type: 'user', kind: 'بدء الإنتاج', display: `ابدأ حلقة «${input.title}» حسب خط إنتاج القناة` };
+    appendLog(entry);
+    send('claude:event', entry);
+    await current.session.send(text);
+    return true;
+  });
+
+  ipcMain.handle('manifest:write', (_e, manifest) => {
+    if (!current || current.mode !== 'standalone') return false;
+    writeManifest(current.dir, manifest);
+    return true;
+  });
+
+  ipcMain.handle('claude:send', async (_e, { text, kind, display }) => {
+    if (!current) return false;
+    const entry = { type: 'user', kind: kind || '', display: display || text };
+    appendLog(entry);
+    send('claude:event', entry);
+    await current.session.send(text);
+    return true;
+  });
+  ipcMain.handle('claude:interrupt', () => current && current.session.interrupt());
+
+  // ---------- طبقة المونتاج ----------
+  ipcMain.handle('edl:load', (_e, { base, fps, width, height }) => {
+    if (!current || !current.edlFile) return { edl: null };
+    let e = edl.load(current.edlFile);
+    const sig = edl.signature(base);
+    let baseChanged = false;
+    if (!e) {
+      e = edl.generate({ fps, width, height, base, audio: current.audio || [] });
+      current.edlWritten = JSON.stringify(e, null, 1);
+      edl.save(current.edlFile, e);
+    } else if (!e.base || e.base.sig !== sig) {
+      if (!e.edited) {
+        e = edl.rebase(e, base);
+        current.edlWritten = JSON.stringify(e, null, 1);
+        edl.save(current.edlFile, e);
+      } else baseChanged = true;
+    }
+    preview.allow(edl.mediaOf(e));
+    return { edl: e, baseChanged, file: current.edlFile };
+  });
+  ipcMain.handle('edl:save', (_e, e) => {
+    if (!current || !current.edlFile) return false;
+    current.edlWritten = JSON.stringify(e, null, 1);
+    edl.save(current.edlFile, e);
+    preview.allow(edl.mediaOf(e));
+    backupEdl(e);
+    return true;
+  });
+  // نسخ احتياطية: كل دقيقتين أثناء الشغل، آخر 30 نسخة (بمجلد TinyStudio، مو داخل القناة)
+  const backupDir = () => {
+    const f = current && current.edlFile;
+    if (!f) return null;
+    const slug = path.basename(path.dirname(path.dirname(f))) || 'project';
+    const h = require('crypto').createHash('sha1').update(path.resolve(f)).digest('hex').slice(0, 8);
+    return path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'TinyStudio', 'backups', `${slug}-${h}`);
+  };
+  function backupEdl(e) {
+    try {
+      const now = Date.now();
+      if (current.lastBackup && now - current.lastBackup < 120000) return;
+      current.lastBackup = now;
+      const dir = backupDir();
+      fs.mkdirSync(dir, { recursive: true });
+      const stamp = new Date(now).toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      fs.writeFileSync(path.join(dir, `edit-${stamp}.json`), JSON.stringify(e));
+      const list = fs.readdirSync(dir).filter((x) => /^edit-.*\.json$/.test(x)).sort();
+      for (const x of list.slice(0, Math.max(0, list.length - 30))) fs.rmSync(path.join(dir, x), { force: true });
+    } catch {}
+  }
+  ipcMain.handle('edl:backups', () => {
+    const dir = backupDir();
+    if (!dir || !fs.existsSync(dir)) return [];
+    return fs
+      .readdirSync(dir)
+      .filter((x) => /^edit-.*\.json$/.test(x))
+      .sort()
+      .reverse()
+      .map((x) => {
+        const p = path.join(dir, x);
+        const st = fs.statSync(p);
+        let clips = 0;
+        try {
+          clips = (JSON.parse(fs.readFileSync(p, 'utf8')).clips || []).length;
+        } catch {}
+        return { file: x, t: st.mtimeMs, size: st.size, clips };
+      });
+  });
+  ipcMain.handle('edl:backup:read', (_e, name) => {
+    const dir = backupDir();
+    if (!dir || !/^edit-[\w-]+\.json$/.test(String(name))) return null;
+    try {
+      return JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+    } catch {
+      return null;
+    }
+  });
+  // ترجمة تلقائية بـ faster-whisper (Python)
+  let capProc = null;
+  ipcMain.handle('captions:run', (_e, opts) =>
+    new Promise(async (resolve) => {
+      if (capProc) return resolve({ ok: false, error: 'ترجمة ثانية شغالة' });
+      const script = unpacked(path.join(__dirname, 'lib', 'captions.py'));
+      const env = { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' };
+      const py = await envsetup.pythonCmd();
+      if (!py) return resolve({ ok: false, error: 'ما لگيت Python. ثبّته من الإعدادات ← البيئة.' });
+      capProc = require('child_process').spawn(py.cmd, [...py.pre, script, JSON.stringify(opts)], { env, windowsHide: true });
+      let buf = '';
+      let result = null;
+      let err = '';
+      capProc.stdout.on('data', (d) => {
+        buf += d.toString('utf8');
+        let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, i).trim();
+          buf = buf.slice(i + 1);
+          if (!line) continue;
+          try {
+            const m = JSON.parse(line);
+            if (m.done) result = m.segments;
+            else if (m.error) err = m.error;
+            else send('captions:progress', m);
+          } catch {}
+        }
+      });
+      capProc.stderr.on('data', (d) => (err += d.toString('utf8')).length > 4000 && (err = err.slice(-4000)));
+      capProc.on('close', (code) => {
+        capProc = null;
+        if (result) resolve({ ok: true, segments: result });
+        else resolve({ ok: false, error: (err || `python خرج بكود ${code}`).trim().split('\n').slice(-3).join(' ') });
+      });
+      capProc.on('error', (e) => {
+        capProc = null;
+        resolve({ ok: false, error: 'ما لگيت Python: ' + e.message });
+      });
+    }),
+  );
+  ipcMain.handle('edl:rebase', (_e, { base }) => {
+    if (!current || !current.edlFile) return null;
+    const e = edl.rebase(edl.load(current.edlFile), base);
+    current.edlWritten = JSON.stringify(e, null, 1);
+    edl.save(current.edlFile, e);
+    return e;
+  });
+  ipcMain.handle('media:import', async (_e, { fps }) => {
+    const r = await dialog.showOpenDialog(win, {
+      title: 'استيراد وسائط',
+      filters: [{ name: 'صور وفيديو وصوت', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'mp4', 'webm', 'mov', 'mkv', 'mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac'] }],
+      properties: ['openFile', 'multiSelections'],
+    });
+    if (r.canceled) return [];
+    const out = [];
+    for (const p of r.filePaths) {
+      const ext = path.extname(p).toLowerCase();
+      const kind = /\.(mp3|wav|m4a|aac|ogg|flac)$/.test(ext) ? 'audio' : /\.(mp4|webm|mov|mkv)$/.test(ext) ? 'video' : 'image';
+      const dur = kind === 'image' ? 0 : Math.round((await media.duration(p)) * (fps || 30));
+      out.push({ path: p, kind, dur, name: path.basename(p) });
+    }
+    preview.allow(out.map((o) => o.path));
+    return out;
+  });
+  ipcMain.handle('media:peaks', async (_e, p) => {
+    if (!preview.allowed.has(path.resolve(String(p)).toLowerCase())) return null;
+    const b = await media.peaks(p);
+    return b ? b.toString('base64') : null;
+  });
+  ipcMain.handle('fonts:list', () => [...(current && current.fonts ? current.fonts.map((f) => f.family) : []), ...SYSTEM_FONTS]);
+  ipcMain.handle('export:caps', async () => {
+    const gpu = await media.gpuEncoders();
+    const dir = !current ? '' : current.mode === 'studio' ? path.join(profile.filmsDir, current.id, 'renders', 'tinystudio') : path.join(current.dir, 'out');
+    const name = !current ? 'episode' : current.mode === 'studio' ? current.id : projects.safeName(current.title);
+    return { gpu, cores: os.cpus().length, dir, name, ffmpeg: !!(gpu.h264 || gpu.h265) || true };
+  });
+  ipcMain.handle('export:edit', async (_e, { edl: e, options, dir, name }) => {
+    if (!current || !current.target) return { ok: false, log: 'المعاينة لسه ما جاهزة' };
+    const ext = { h264: 'mp4', h265: 'mp4', prores: 'mov', vp9: 'webm', gif: 'gif', mp3: 'mp3', wav: 'wav', png: 'png', jpeg: 'jpg' }[options.format] || 'mp4';
+    const out = path.join(dir, `${projects.safeName(name || 'episode')}.${ext}`);
+    const r = await exporter.exportEdit({ target: current.target, edl: e, fonts: current.fonts || [], mediaBase: preview.base, out, options }, (p) => send('export:progress', p));
+    return { ok: r.ok, file: out, seconds: r.seconds, cached: r.cached, chunks: r.chunks, log: r.ok ? '' : String(r.log || '').slice(-2000) };
+  });
+  ipcMain.handle('export:cancel', () => exporter.cancel());
+
+  ipcMain.handle('render:start', async (_e, opts = {}) => {
+    if (!current) return { ok: false };
+    if (current.mode === 'studio') {
+      if (!profile.renderTool || !current.slugBound) return { ok: false, log: 'أداة الرندر مالت القناة مو موجودة، أو الحلقة لسه ما انربطت بفيلم.' };
+      const audio = channel.audioSources(profile, current.id);
+      const r = await engine.renderChannel(profile, current.id, { draft: !!opts.draft, audio: audio.length === 1 ? audio[0] : null }, (l) => send('render:progress', { stage: 'channel', ...l }));
+      const file = channel.latestRender(profile, current.id);
+      if (r.ok && file) shell.showItemInFolder(file);
+      return { ok: r.ok, file, log: r.ok ? '' : r.log.slice(-1500) };
+    }
+    const out = `out/${projects.safeName(current.title)}.mp4`;
+    const r = await engine.render(settings.projectsRoot, current.dir, out, (p) => send('render:progress', p));
+    const full = path.join(current.dir, out);
+    if (r.ok) shell.showItemInFolder(full);
+    return { ok: r.ok, file: full, log: r.ok ? '' : r.log.slice(-1500) };
+  });
+  ipcMain.handle('render:cancel', () => {
+    engine.cancelRender();
+    exporter.cancel();
+  });
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1560,
+    height: 940,
+    minWidth: 1180,
+    minHeight: 720,
+    backgroundColor: '#141417',
+    title: 'TinyStudio',
+    icon: path.join(__dirname, 'src', 'assets', 'icon.png'),
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#141417', symbolColor: '#c9c9d1', height: 40 },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+  });
+  win.loadFile(path.join(__dirname, 'src', 'index.html'));
+  win.webContents.on('before-input-event', (_e, input) => {
+    if (input.type !== 'keyDown') return;
+    if (input.key === 'F12') win.webContents.toggleDevTools();
+    if (input.key === 'F5') win.webContents.reload();
+  });
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url) && !/localhost|127\.0\.0\.1/.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+}
+
+app.whenReady().then(() => {
+  Menu.setApplicationMenu(null);
+  loadSettings();
+  // الي عنده قناة من قبل (نسخ قبل 0.6) ما يحتاج معالج البداية
+  if (!settings.onboarded && settings.channelDir) (settings.onboarded = true), rememberChannel(settings.channelDir), saveSettings();
+  scanChannel();
+  registerIpc();
+  createWindow();
+  updater.init(send, () => settings);
+});
+app.on('before-quit', () => {
+  updater.stop();
+  closeEpisode();
+  engine.shutdown();
+});
+app.on('window-all-closed', () => app.quit());
