@@ -89,6 +89,9 @@ input, textarea, select {
   padding: 6px 8px; width: 100%; outline: none; transition: border-color 0.1s;
 }
 input:focus, textarea:focus, select:focus { border-color: var(--blue); }
+/* قائمة الاختيارات المنسدلة بنفس ألوان الثيم (بدونها تطلع بيضة بالثيم الغامق) */
+select option, select optgroup { background: var(--panel-2); color: var(--text); }
+select option:disabled { color: var(--faint); }
 textarea { resize: vertical; line-height: 1.7; }
 input[type="range"] { padding: 0; accent-color: var(--gold); background: transparent; border: 0; height: 18px; }
 input[type="color"] { padding: 1px; width: 34px; height: 24px; flex: none; cursor: pointer; }
