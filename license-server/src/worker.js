@@ -10,6 +10,8 @@ const DEFAULT_SETTINGS = {
   contact: '',
   download: 'https://github.com/Zi27t/tinystudio-releases/releases/latest',
   template: 'كود اشتراك TinyStudio:\n{code}\n\nالمدة: {plan}\nعدد الأجهزة: {devices}\n\nالتحميل: {download}\nبعد التثبيت افتح البرنامج والصق الكود.',
+  // إعلان يطلع داخل البرنامج لكل المشتركين: JSON {id, text, link} أو فارغ
+  announce: '',
 };
 
 class HttpError extends Error {
@@ -120,9 +122,16 @@ async function getSettings(env) {
   for (const r of rows) if (r.key in out) out[r.key] = r.value;
   return out;
 }
+function announceOf(s) {
+  try {
+    const a = JSON.parse(s.announce || 'null');
+    if (a && a.text) return { id: String(a.id || ''), text: clip(a.text, 600), link: /^https:\/\//.test(a.link || '') ? clip(a.link, 500) : '' };
+  } catch {}
+  return null;
+}
 async function publicInfo(env) {
   const s = await getSettings(env);
-  return { contact: s.contact, download: s.download };
+  return { contact: s.contact, download: s.download, announce: announceOf(s) };
 }
 
 // ---------- البرنامج ----------

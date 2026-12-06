@@ -31,6 +31,7 @@ let saved = null; // { code, token, lastSeen, reason }
 let current = { state: 'none' };
 let onChange = () => {};
 let info = null;
+let infoAt = 0;
 let timers = [];
 
 const file = () => path.join(app.getPath('userData'), 'license.json');
@@ -196,12 +197,14 @@ async function deactivate() {
   return { ...status(), result: 'ok' };
 }
 
+// معلومات عامة من السيرفر (رسالة التواصل والإعلان): تنحفظ ساعة
 async function getInfo() {
-  if (info) return info;
+  if (info && Date.now() - infoAt < 3600e3) return info;
   try {
     info = await request('GET', '/api/info');
+    infoAt = Date.now();
   } catch {
-    return { contact: '', download: '' };
+    return info || { contact: '', download: '', announce: null };
   }
   return info;
 }

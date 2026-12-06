@@ -267,6 +267,24 @@ td.code { font-weight: 700; font-size: 13.5px; }
           <div style="margin-top:18px"><button class="btn gold" id="s-save">حفظ</button></div>
         </div>
       </div>
+
+      <div class="card" style="max-width:720px;margin-top:16px">
+        <div class="card-h"><h2>إعلان للمشتركين</h2></div>
+        <div class="card-b">
+          <div class="muted small" style="margin-bottom:10px">يطلع شريط بأعلى البرنامج عند كل المشتركين (ميزة جديدة، خصم، تنبيه). كل مشترك يشوفه لحد ما يسكّره.</div>
+          <div id="ann-now" class="muted small" style="margin-bottom:12px"></div>
+          <label class="lbl">نص الإعلان</label>
+          <textarea class="field" id="s-ann" maxlength="600" placeholder="مثلاً: نزلت نسخة جديدة بيها واجهة زجاجية. حدّث البرنامج!"></textarea>
+          <div style="margin-top:14px">
+            <label class="lbl">رابط (اختياري، يبدي بـ https://)</label>
+            <input class="field mono" id="s-ann-link" style="text-align:left" placeholder="https://">
+          </div>
+          <div style="display:flex;gap:10px;margin-top:16px">
+            <button class="btn gold" id="ann-pub">انشر الإعلان</button>
+            <button class="btn danger" id="ann-del">شيل الإعلان</button>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 </div>
@@ -280,6 +298,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 86400000;
+const daysAr = (n) => (n === 1 ? 'يوم واحد' : n === 2 ? 'يومين' : n >= 3 && n <= 10 ? `${n} أيام` : `${n} يوم`);
 const PLANS = [
   { label: 'شهر', days: 30 },
   { label: '3 أشهر', days: 90 },
@@ -366,10 +385,10 @@ function ago(t) {
 }
 function left(c, now = Date.now()) {
   if (c.state === 'revoked') return 'ملغي';
-  if (!c.activated_at) return c.days ? `${c.days} يوم من التفعيل` : 'مدى الحياة';
+  if (!c.activated_at) return c.days ? `${daysAr(c.days)} من التفعيل` : 'مدى الحياة';
   if (!c.expires_at) return 'مدى الحياة';
   const d = Math.ceil((c.expires_at - now) / DAY);
-  return d <= 0 ? `انتهى ${date(c.expires_at)}` : `باقي ${d} يوم`;
+  return d <= 0 ? `انتهى ${date(c.expires_at)}` : `باقي ${daysAr(d)}`;
 }
 function badge(c, now = Date.now()) {
   const soon = c.state === 'active' && c.expires_at && c.expires_at - now < 7 * DAY;
@@ -469,7 +488,7 @@ $$('.stepper').forEach((st) => {
 });
 $('#create').onclick = async () => {
   const days = PLAN.custom ? Math.max(1, Math.floor(+$('#cdays').value || 1)) : PLAN.days;
-  const plan = PLAN.custom ? `${days} يوم` : PLAN.label;
+  const plan = PLAN.custom ? daysAr(days) : PLAN.label;
   const btn = $('#create');
   btn.disabled = true;
   try {
@@ -670,7 +689,34 @@ function fillSettings() {
   $('#s-contact').value = s.contact || '';
   $('#s-download').value = s.download || '';
   $('#s-template').value = s.template || '';
+  let a = null;
+  try { a = JSON.parse(s.announce || 'null'); } catch {}
+  $('#ann-now').innerHTML = a && a.text ? `الإعلان المنشور هسه (من ${dateTime(+a.id || Date.now())}): <b style="color:var(--text)">${esc(a.text)}</b>` : 'ماكو إعلان منشور هسه.';
+  $('#s-ann').value = a && a.text ? a.text : '';
+  $('#s-ann-link').value = a && a.link ? a.link : '';
 }
+$('#ann-pub').onclick = async () => {
+  const text = $('#s-ann').value.trim();
+  const link = $('#s-ann-link').value.trim();
+  if (!text) return toast('اكتب نص الإعلان');
+  if (link && !/^https:\/\//.test(link)) return toast('الرابط لازم يبدي بـ https://');
+  try {
+    SETTINGS = await api('settings', { announce: JSON.stringify({ id: Date.now(), text, link }) });
+    fillSettings();
+    toast('تم نشر الإعلان');
+  } catch (e) {
+    fail(e);
+  }
+};
+$('#ann-del').onclick = async () => {
+  try {
+    SETTINGS = await api('settings', { announce: '' });
+    fillSettings();
+    toast('انشال الإعلان');
+  } catch (e) {
+    fail(e);
+  }
+};
 $('#s-save').onclick = async () => {
   try {
     SETTINGS = await api('settings', { contact: $('#s-contact').value.trim(), download: $('#s-download').value.trim(), template: $('#s-template').value });

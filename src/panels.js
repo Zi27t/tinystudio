@@ -410,8 +410,14 @@ $('#btn-import').onclick = async () => {
 // ---------- التحريك من العارض ----------
 // مكان الصورة داخل المسرح (المسرح يتكبر ويتصغر بزوم الشاشة، والإطارات فوقه تمشي وياه)
 const stageRect = () => $('#vp-stage').getBoundingClientRect();
+// حجم الشاشة محفوظ ويتحدث بس لما يتغيّر (قبل كان ينقاس ويه كل فريم، وهذا يجبر المتصفح يعيد ترتيب الصفحة)
+let stageSize = null;
+new ResizeObserver((es) => {
+  const r = es[0].contentRect;
+  stageSize = { width: r.width, height: r.height };
+}).observe($('#vp-stage'));
 function compRect() {
-  const vp = stageRect();
+  const vp = stageSize && stageSize.width ? stageSize : stageRect();
   const s = Math.min(vp.width / P.width, vp.height / P.height);
   const w = P.width * s;
   const h = P.height * s;

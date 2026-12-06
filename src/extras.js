@@ -52,9 +52,17 @@ function trackLevel(t, f) {
   return s * tg;
 }
 const toDb = (v) => (v > 0.0001 ? 20 * Math.log10(v) : -60);
+// حجم العداد محفوظ (بدل ما ينقاس ويه كل فريم)، وما نرسم من جديد إذا هو ساكت ومرسوم ساكت
+let meterSize = null;
+const meterObs = new ResizeObserver((es) => {
+  const r = es[0].contentRect;
+  meterSize = { w: r.width, h: r.height };
+  MET.dirty = true;
+});
 function drawMeters() {
   const cv = $('#meter-canvas');
   if (!cv || !E.edl || S.view !== 'studio') return;
+  if (!cv.__observed) (cv.__observed = true), meterObs.observe(cv);
   const f = Math.round(P.frame);
   let sum = 0;
   for (const t of tracks().filter((x) => x.kind === 'audio')) sum += trackLevel(t, f);
@@ -62,14 +70,18 @@ function drawMeters() {
   const target = P.playing ? sum : 0;
   MET.L = target > MET.L ? target : MET.L * 0.82 + target * 0.18;
   if (MET.L >= MET.peak || now - MET.peakT > 1200) (MET.peak = MET.L), (MET.peakT = now);
-  const r = cv.getBoundingClientRect();
+  const silent = !P.playing && MET.L < 0.0005 && MET.peak < 0.0005;
+  if (silent && MET.drawnSilent && !MET.dirty && S.sideTab !== 'mixer') return;
+  const W = meterSize ? meterSize.w : cv.clientWidth;
+  const H = meterSize ? meterSize.h : cv.clientHeight;
   const dpr = window.devicePixelRatio || 1;
-  cv.width = Math.max(1, r.width * dpr);
-  cv.height = Math.max(1, r.height * dpr);
+  const pw = Math.max(1, Math.round(W * dpr));
+  const ph = Math.max(1, Math.round(H * dpr));
+  if (cv.width !== pw || cv.height !== ph) (cv.width = pw), (cv.height = ph);
   const ctx = cv.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const H = r.height;
-  const W = r.width;
+  MET.drawnSilent = silent;
+  MET.dirty = false;
   const y = (db) => H * (1 - (clamp(db, -60, 6) + 60) / 66);
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = cssVar('--field', '#111');

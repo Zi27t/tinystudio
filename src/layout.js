@@ -6,10 +6,44 @@ function setTheme(name) {
   if (!THEMES[name]) name = 'gray';
   document.documentElement.dataset.theme = name;
   localStorage.setItem('ts5-theme', name);
+  syncChrome();
   cssCache.clear();
-  if (S.view === 'studio') renderTimeline(), drawMeters();
+  if (S.view === 'studio') renderTimeline(), (MET.dirty = true), drawMeters();
   toast(`الثيم: ${THEMES[name]}`);
 }
+
+// ---------- شكل الواجهة: كلاسيكي أو زجاجي ----------
+const UI_STYLES = { classic: 'كلاسيكي', glass: 'زجاجي' };
+// يخبر النافذة بالثيم والواجهة (لون أزرار النافذة، والزجاج الحقيقي من ويندوز 11)
+async function syncChrome() {
+  const r = document.documentElement;
+  try {
+    const res = await ts.setChrome({ theme: r.dataset.theme, ui: r.dataset.ui });
+    const g = res && res.glassNative ? 'native' : 'css';
+    r.dataset.glass = g;
+    localStorage.setItem('ts5-glass', g);
+  } catch {}
+}
+function setUiStyle(name) {
+  if (!UI_STYLES[name]) name = 'classic';
+  document.documentElement.dataset.ui = name;
+  localStorage.setItem('ts5-ui', name);
+  syncChrome();
+  cssCache.clear();
+  if (S.view === 'studio') renderTimeline(), (MET.dirty = true), drawMeters();
+  toast(`الواجهة: ${UI_STYLES[name]}`);
+}
+
+// ---------- وضع توفير الطاقة ----------
+// يطفي التضبيب والحركات، وينزّل جودة المعاينة لنص (للابتوبات والأجهزة الضعيفة)
+function setEco(on) {
+  const r = document.documentElement;
+  r.dataset.eco = on ? '1' : '';
+  localStorage.setItem('ts5-eco', on ? '1' : '');
+  if (typeof applyQuality === 'function') applyQuality();
+  toast(on ? 'وضع توفير الطاقة: شغّال' : 'وضع توفير الطاقة: طافي');
+}
+syncChrome();
 
 // ---------- مساحات العمل ----------
 const root = document.documentElement;
@@ -148,6 +182,25 @@ $('#mon-zoom').onchange = () => {
 };
 $('#vp-stage').classList.add('fit');
 $('#viewport').addEventListener('scroll', () => drawElBox(), { passive: true });
+
+// ---------- جودة المعاينة ----------
+// مثل Playback Resolution ببريمير: نص أو ربع ترسم الصورة بدقة أقل (أخف على كروت الشاشة الضعيفة).
+// وضع التوفير ينزلها لنص. التصدير ما يتأثر، دائماً بالجودة الكاملة
+const PQ = { base: [1, 0.5, 0.25].includes(+localStorage.getItem('ts5-quality')) ? +localStorage.getItem('ts5-quality') : 1 };
+function previewQuality() {
+  let q = PQ.base;
+  if (document.documentElement.dataset.eco === '1') q = Math.min(q, 0.5);
+  return q;
+}
+function applyQuality() {
+  if (P.ready) cmd('quality', { q: previewQuality() });
+}
+$('#mon-quality').value = String(PQ.base);
+$('#mon-quality').onchange = () => {
+  PQ.base = +$('#mon-quality').value;
+  localStorage.setItem('ts5-quality', String(PQ.base));
+  applyQuality();
+};
 
 // ---------- خطوط الإرشاد ----------
 function setGuides(on) {

@@ -19,9 +19,11 @@
     <div class="crumb" id="crumb"></div>
     <div class="spacer"></div>
     <button class="pill upd hidden" id="upd-pill" title="تحديث TinyStudio"><span class="dot"></span><span id="upd-text"></span></button>
+    <button class="pill lic hidden" id="lic-pill" title="اشتراكك: اضغط للتفاصيل"><span class="dot"></span><span id="lic-pill-text"></span></button>
     <button class="pill" id="auth-pill"><span class="dot"></span><span id="auth-text">فحص حساب Claude…</span></button>
     <button class="icon-btn" id="btn-settings" data-icon="settings" title="الإعدادات"></button>
   </header>
+  <div class="ann-bar hidden" id="ann-bar"><span class="ann-ic" data-icon="sparkle"></span><span class="ann-text" id="ann-text"></span><button type="button" class="small-btn hidden" id="ann-link">فتح الرابط</button><button type="button" class="ann-x" id="ann-close" title="إخفاء">×</button></div>
 
   <main class="views">
     <section id="view-home" class="view">
@@ -102,6 +104,7 @@
             <span class="build-badge hidden" id="build-badge"><span class="mini-spin"></span>يحدّث…</span>
             <button class="vtool" id="btn-elmode" data-icon="target" data-act-id="advanced"><span>تعديل متقدم</span></button>
             <select id="mon-zoom" title="زوم الشاشة"><option value="fit">ملاءمة</option><option value="0.25">25%</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option></select>
+            <select id="mon-quality" title="جودة المعاينة: الأقل أخف على الجهاز (التصدير دائماً بالجودة الكاملة)"><option value="1">كاملة</option><option value="0.5">نص</option><option value="0.25">ربع</option></select>
             <button class="icon-btn sm" id="btn-guides" data-icon="grid" title="خطوط الإرشاد والأثلاث"></button>
             <button class="icon-btn sm" id="btn-safe" data-icon="frame" data-act-id="safe"></button>
           </div>
@@ -379,6 +382,11 @@
             <button type="button" data-theme="black"><i class="tp-black"></i>أسود</button>
             <button type="button" data-theme="gray"><i class="tp-gray"></i>رصاصي</button>
             <button type="button" data-theme="white"><i class="tp-white"></i>أبيض</button></div></div>
+          <div class="field"><span>شكل الواجهة</span><div class="theme-pick" id="st-ui">
+            <button type="button" data-ui="classic"><i class="tp-classic"></i>كلاسيكي</button>
+            <button type="button" data-ui="glass"><i class="tp-glass"></i>زجاجي حديث</button></div>
+            <small class="muted" id="st-ui-note">الزجاجي: خلفية سطح المكتب تبين ورا البرنامج مضببة، ولوحات شفافة وحواف أنعم.</small></div>
+          <label class="check"><input type="checkbox" id="st-eco" /> وضع توفير الطاقة <small class="muted">(يطفي التضبيب والحركات، وينزّل جودة المعاينة لنص. ينفع للابتوب)</small></label>
           <div class="field"><span>اختصارات الكيبورد</span><div class="path-row"><span id="st-keys">أدوبي بريمير</span><button type="button" id="st-keys-edit" data-icon="settings">تعديل الاختصارات</button></div></div>
           <label class="check"><input type="checkbox" id="st-autoupdate" checked /> أفحص التحديثات وأنزّلها تلقائياً</label>
           <div class="field"><span>مجلد TinyStudio</span><div class="path-row"><code id="st-root">—</code><button type="button" id="st-pick-root" data-icon="folder">اختيار</button></div><small class="muted">هنا تنحفظ جلسات Claude ومحرك Remotion، وحلقات «بدون قناة».</small></div>

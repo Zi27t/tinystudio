@@ -51,6 +51,9 @@ function defaultSettings() {
     autoUpdate: true,
     onboarded: false,
     recentChannels: [],
+    // شكل النافذة (ينحفظ هنا حتى أول رسم يطلع صحيح بدون وميض)
+    theme: 'gray',
+    ui: 'classic',
   };
 }
 
@@ -691,9 +694,28 @@ function registerIpc() {
   });
 }
 
+// ---------- شكل النافذة: لون أزرار النافذة حسب الثيم، والزجاج الحقيقي من ويندوز 11 ----------
+const CHROME = { black: ['#0b0b0c', '#c9c9d1'], gray: ['#1c1c1c', '#d2d2d2'], white: ['#e6e6e9', '#3c3c44'] };
+// الزجاج (Acrylic) يحتاج ويندوز 11 إصدار 22H2 أو أحدث
+const glassNative = () => process.platform === 'win32' && (+String(os.release()).split('.')[2] || 0) >= 22621;
+function chromeOf() {
+  const [bg, symbolColor] = CHROME[settings.theme] || CHROME.gray;
+  const glass = settings.ui === 'glass' && glassNative();
+  return { bg: glass ? '#00000000' : bg, symbolColor, glass };
+}
+function applyChrome() {
+  if (!win || win.isDestroyed()) return;
+  const c = chromeOf();
+  try {
+    win.setBackgroundMaterial(c.glass ? 'acrylic' : 'none');
+    win.setBackgroundColor(c.bg);
+    win.setTitleBarOverlay({ color: c.bg, symbolColor: c.symbolColor, height: 40 });
+  } catch {}
+}
+
 // ---------- الاشتراك ----------
 // بدون اشتراك فعّال: تنفتح صفحة التفعيل بس، وكل أوامر البرنامج (غير التفعيل والتحديث) ترجع خطأ
-const GATE_OPEN = new Set(['license:status', 'license:activate', 'license:check', 'license:deactivate', 'license:info', 'license:continue', 'update:state', 'update:check', 'update:install', 'app:openExternal']);
+const GATE_OPEN = new Set(['win:chrome', 'license:status', 'license:activate', 'license:check', 'license:deactivate', 'license:info', 'license:continue', 'update:state', 'update:check', 'update:install', 'app:openExternal']);
 function guardIpc() {
   const raw = ipcMain.handle.bind(ipcMain);
   ipcMain.handle = (ch, fn) =>
@@ -712,6 +734,13 @@ function showPage() {
   win.loadFile(path.join(__dirname, 'src', want === 'main' ? 'index.html' : 'activate.html'));
 }
 function registerLicenseIpc() {
+  ipcMain.handle('win:chrome', (_e, { theme, ui } = {}) => {
+    if (CHROME[theme]) settings.theme = theme;
+    if (ui === 'classic' || ui === 'glass') settings.ui = ui;
+    saveSettings();
+    applyChrome();
+    return { glassNative: glassNative() };
+  });
   ipcMain.handle('license:status', () => license.status());
   ipcMain.handle('license:activate', (_e, code) => license.activate(code));
   ipcMain.handle('license:check', () => license.check());
@@ -722,20 +751,25 @@ function registerLicenseIpc() {
 }
 
 function createWindow() {
+  const look = chromeOf();
   win = new BrowserWindow({
     width: 1560,
     height: 940,
     minWidth: 1180,
     minHeight: 720,
-    backgroundColor: '#141417',
+    backgroundColor: look.bg,
+    ...(look.glass ? { backgroundMaterial: 'acrylic' } : {}),
     title: 'TinyStudio',
     icon: path.join(__dirname, 'src', 'assets', 'icon.png'),
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#141417', symbolColor: '#c9c9d1', height: 40 },
+    titleBarOverlay: { color: look.bg, symbolColor: look.symbolColor, height: 40 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, devTools: !app.isPackaged },
   });
   page = null;
   showPage();
+  // البرنامج مصغّر: نوگف التشغيل حتى ما يشتغل المعالج على شي محد يشوفه
+  win.on('minimize', () => send('win:state', { minimized: true }));
+  win.on('restore', () => send('win:state', { minimized: false }));
   win.webContents.on('before-input-event', (_e, input) => {
     if (input.type !== 'keyDown') return;
     if (input.key === 'F12' && !app.isPackaged) win.webContents.toggleDevTools();

@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('ts', {
   checkUpdate: () => invoke('update:check'),
   installUpdate: () => invoke('update:install'),
   openExternal: (url) => invoke('app:openExternal', url),
+  setChrome: (look) => invoke('win:chrome', look),
   licenseStatus: () => invoke('license:status'),
   licenseActivate: (code) => invoke('license:activate', code),
   licenseCheck: () => invoke('license:check'),

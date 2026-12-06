@@ -588,7 +588,7 @@ button.big { height: 38px; padding: 0 18px; font-size: 13.5px; }
 
 /* الشاشة */
 .viewer-head { gap: 6px; }
-#mon-zoom { width: auto; height: 24px; padding: 1px 6px; font-size: 11.5px; }
+#mon-zoom, #mon-quality { width: auto; height: 24px; padding: 1px 6px; font-size: 11.5px; }
 .icon-btn.on { color: var(--gold); background: var(--gold-soft); }
 .adv-badge { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--cyan); background: rgba(64, 200, 255, 0.1); border: 1px solid rgba(64, 200, 255, 0.45); border-radius: 6px; padding: 1px 3px 1px 9px; }
 .adv-badge .mono { color: var(--text-2); }
@@ -913,3 +913,76 @@ button.big { height: 38px; padding: 0 18px; font-size: 13.5px; }
 .lic-grid span { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
 .lic-grid code { direction: ltr; unicode-bidi: isolate; }
 .upd-card.warn { border-color: rgba(255, 159, 10, 0.5); }
+
+/* ================= الواجهة الزجاجية (0.7.1) =================
+   ويندوز 11: خلفية Acrylic حقيقية من النظام (سطح المكتب يبين ورا البرنامج مضبب)، واللوحات شفافة فوكها.
+   ويندوز 10: خلفية متدرجة بدل سطح المكتب. اللوحات ما بيها تضبيب (أخف على كرت الشاشة)؛ التضبيب بس بالقوائم والنوافذ المنبثقة.
+   شاشة الفيديو تبقى صلبة حتى الصورة تبين بألوانها الصحيحة. */
+.tp-classic { background: linear-gradient(90deg, #3a3a3a 0 30%, #1c1c1c 30% 100%); }
+.tp-glass { background: linear-gradient(rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.16)), linear-gradient(135deg, #e5a84f, #4682ff 62%, #a35bff); }
+
+:root[data-ui="glass"][data-theme="black"] {
+  --bg: rgba(12, 12, 15, 0.46); --bg-1: rgba(16, 16, 20, 0.5); --bg-2: rgba(255, 255, 255, 0.04);
+  --panel: rgba(22, 22, 27, 0.58); --panel-2: rgba(255, 255, 255, 0.05); --panel-3: rgba(255, 255, 255, 0.09); --raise: rgba(255, 255, 255, 0.14);
+  --line: rgba(255, 255, 255, 0.07); --line-2: rgba(255, 255, 255, 0.1); --line-3: rgba(255, 255, 255, 0.15);
+  --field: rgba(0, 0, 0, 0.3); --track: rgba(255, 255, 255, 0.025); --track-a: rgba(60, 255, 120, 0.035); --well: rgba(0, 0, 0, 0.22);
+  --menu: rgba(26, 26, 31, 0.8); --toast: rgba(36, 36, 42, 0.86); --overlay: rgba(10, 10, 12, 0.76); --hover: rgba(255, 255, 255, 0.06);
+  --solid: rgba(24, 24, 28, 0.97);
+}
+:root[data-ui="glass"][data-theme="gray"] {
+  --bg: rgba(40, 40, 43, 0.46); --bg-1: rgba(46, 46, 49, 0.5); --bg-2: rgba(255, 255, 255, 0.05);
+  --panel: rgba(54, 54, 58, 0.55); --panel-2: rgba(255, 255, 255, 0.06); --panel-3: rgba(255, 255, 255, 0.1); --raise: rgba(255, 255, 255, 0.15);
+  --line: rgba(255, 255, 255, 0.08); --line-2: rgba(255, 255, 255, 0.11); --line-3: rgba(255, 255, 255, 0.17);
+  --field: rgba(0, 0, 0, 0.25); --track: rgba(255, 255, 255, 0.03); --track-a: rgba(60, 255, 120, 0.04); --well: rgba(0, 0, 0, 0.2);
+  --menu: rgba(56, 56, 60, 0.82); --toast: rgba(62, 62, 66, 0.88); --overlay: rgba(30, 30, 32, 0.78); --hover: rgba(255, 255, 255, 0.07);
+  --solid: rgba(52, 52, 55, 0.97);
+}
+:root[data-ui="glass"][data-theme="white"] {
+  --bg: rgba(246, 246, 250, 0.5); --bg-1: rgba(250, 250, 253, 0.55); --bg-2: rgba(0, 0, 0, 0.035);
+  --panel: rgba(255, 255, 255, 0.62); --panel-2: rgba(0, 0, 0, 0.035); --panel-3: rgba(0, 0, 0, 0.07); --raise: rgba(0, 0, 0, 0.1);
+  --line: rgba(0, 0, 0, 0.07); --line-2: rgba(0, 0, 0, 0.1); --line-3: rgba(0, 0, 0, 0.15);
+  --field: rgba(255, 255, 255, 0.72); --track: rgba(255, 255, 255, 0.45); --track-a: rgba(220, 245, 228, 0.5); --well: rgba(255, 255, 255, 0.4);
+  --menu: rgba(255, 255, 255, 0.85); --toast: rgba(255, 255, 255, 0.9); --overlay: rgba(240, 240, 244, 0.8); --hover: rgba(0, 0, 0, 0.04);
+  --solid: rgba(255, 255, 255, 0.97);
+}
+:root[data-ui="glass"] { --radius: 8px; }
+:root[data-ui="glass"], :root[data-ui="glass"] body { background: transparent; }
+:root[data-ui="glass"][data-glass="css"] body {
+  background: radial-gradient(1100px 700px at 88% -10%, rgba(229, 168, 79, 0.2), transparent 60%), radial-gradient(900px 650px at -5% 105%, rgba(70, 130, 255, 0.18), transparent 60%),
+    radial-gradient(700px 500px at 45% 55%, rgba(170, 90, 255, 0.08), transparent 70%), #0e0e12;
+}
+:root[data-ui="glass"][data-glass="css"][data-theme="gray"] body { background-color: #232326; }
+:root[data-ui="glass"][data-glass="css"][data-theme="white"] body {
+  background: radial-gradient(1100px 700px at 88% -10%, rgba(229, 168, 79, 0.22), transparent 60%), radial-gradient(900px 650px at -5% 105%, rgba(70, 130, 255, 0.16), transparent 60%), #e9e9ef;
+}
+:root[data-ui="glass"] .titlebar { background: transparent; border-bottom-color: transparent; }
+:root[data-ui="glass"] .workspace { padding: 4px 8px 8px; }
+:root[data-ui="glass"] .panel { border-radius: 13px; border-color: var(--line-2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 12px 32px rgba(0, 0, 0, 0.18); }
+:root[data-ui="glass"][data-theme="white"] .panel { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 12px 32px rgba(40, 40, 70, 0.08); }
+:root[data-ui="glass"] .ptabs { background: transparent; }
+:root[data-ui="glass"] #view-home, :root[data-ui="glass"] #view-channel { background: transparent; }
+:root[data-ui="glass"] .hero { border-radius: 18px; }
+:root[data-ui="glass"] .pages, :root[data-ui="glass"] .pill { border-radius: 999px; }
+:root[data-ui="glass"] .page-tab { border-radius: 999px; }
+:root[data-ui="glass"] dialog { background: var(--menu); border-radius: 18px; border-color: var(--line-3); backdrop-filter: blur(26px) saturate(1.5); }
+:root[data-ui="glass"] dialog::backdrop { background: rgba(0, 0, 0, 0.32); }
+:root[data-ui="glass"] .menu, :root[data-ui="glass"] .toast { backdrop-filter: blur(22px) saturate(1.5); border-radius: 12px; }
+:root[data-ui="glass"] button { transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.1s; }
+
+/* ================= وضع توفير الطاقة ================= */
+:root[data-eco="1"] *, :root[data-eco="1"] *::before, :root[data-eco="1"] *::after { transition: none !important; animation: none !important; backdrop-filter: none !important; }
+:root[data-eco="1"] .spinner, :root[data-eco="1"] .mini-spin, :root[data-eco="1"] .spin { animation: spin 0.9s linear infinite !important; }
+/* بدون تضبيب، القوائم والنوافذ المنبثقة الزجاجية تصير شبه صلبة حتى تنقرا بوضوح */
+:root[data-eco="1"][data-ui="glass"] dialog, :root[data-eco="1"][data-ui="glass"] .menu, :root[data-eco="1"][data-ui="glass"] .toast { background: var(--solid); }
+
+/* شريحة الاشتراك وشريط الإعلانات (0.7.1) */
+.pill.lic { color: var(--text); }
+.pill.lic .dot { background: var(--green); }
+.pill.lic.warn { border-color: rgba(255, 159, 10, 0.55); }
+.pill.lic.warn .dot { background: #ff9f0a; }
+.ann-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 7px 14px; background: linear-gradient(90deg, var(--gold-soft), transparent 70%), var(--bg-1); border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.ann-bar .ann-ic { color: var(--gold); display: inline-flex; }
+.ann-bar .ann-ic svg { width: 15px; height: 15px; }
+.ann-bar .ann-text { flex: 1; min-width: 0; color: var(--text); user-select: text; }
+.ann-bar .ann-x { height: 24px; width: 24px; padding: 0; justify-content: center; background: transparent; border-color: transparent; color: var(--muted); font-size: 17px; }
+.ann-bar .ann-x:hover { color: var(--text); background: var(--hover); }

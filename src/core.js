@@ -98,6 +98,8 @@ function paintIcons(root = document) {
 }
 paintIcons();
 
+// عدد الأيام بالعربي الصحيح: يوم واحد، يومين، 3 أيام، 11 يوم
+const daysAr = (n) => (n === 1 ? 'يوم واحد' : n === 2 ? 'يومين' : n >= 3 && n <= 10 ? `${n} أيام` : `${n} يوم`);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const show = (el, on) => el && el.classList.toggle('hidden', !on);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

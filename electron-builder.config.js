@@ -19,6 +19,8 @@ module.exports = {
   directories: { output: 'dist', buildResources: 'build' },
   files: ['main.js', 'preload.js', 'license.js', 'license-config.json', 'package.json', 'lib/**/*', 'src/**/*', 'template/**/*', '!template/out/**/*'],
   asar: true,
+  // ضغط أقوى لملف التثبيت (التحديثات أصلاً تنزل الأجزاء الي تغيّرت بس)
+  compression: 'maximum',
   // كود البرنامج كله يبقى داخل app.asar (محمي بفحص السلامة تحت). المفكوك بس: قالب Remotion الي ينسخ، وملف claude.exe
   asarUnpack: ['template/**', 'node_modules/@anthropic-ai/claude-agent-sdk-win32-x64/**'],
   // نسخة من الملفات الي تشغّلها برامج ثانية (node للتصدير وpython للترجمة) برّه app.asar

@@ -358,7 +358,7 @@ function paintLicense() {
     box.innerHTML = `<div class="upd-card"><img src="assets/icon-64.png" alt="" /><div><b>نسخة التطوير</b><span>هذي النسخة تشتغل من الكود مباشرة، وما تحتاج اشتراك.</span></div></div>`;
     return;
   }
-  const until = l.expires ? `ينتهي ${licDate(l.expires)} · باقي ${l.daysLeft} يوم` : 'مدى الحياة';
+  const until = l.expires ? `ينتهي ${licDate(l.expires)} · باقي ${daysAr(l.daysLeft)}` : 'مدى الحياة';
   box.innerHTML = `<div class="upd-card${l.daysLeft != null && l.daysLeft <= 3 ? ' warn' : ''}"><img src="assets/icon-64.png" alt="" /><div><b>اشتراك ${esc(l.plan || '')}</b><span>${until}</span></div></div>
     <div class="lic-grid">
       <div><span>الكود</span><code>${esc(l.masked)}</code></div>
@@ -380,11 +380,50 @@ function paintLicense() {
     if (r.result === 'error') toast(r.error === 'network' ? 'لازم نت حتى تشيل الاشتراك' : 'ما گدرت أشيل الاشتراك', true);
   };
 }
+// شريحة الأيام الباقية بالشريط العلوي (تنخفي إذا الاشتراك مدى الحياة أو بنسخة التطوير)
+function paintLicPill() {
+  const pill = $('#lic-pill');
+  const l = LIC;
+  const on = !!(l && l.enforced && l.ok && l.daysLeft != null);
+  show(pill, on);
+  if (!on) return;
+  pill.classList.toggle('warn', l.daysLeft <= 3);
+  $('#lic-pill-text').textContent = l.daysLeft > 0 ? `باقي ${daysAr(l.daysLeft)}` : 'ينتهي اليوم';
+}
+$('#lic-pill').onclick = () => openSettings('license');
 ts.on('license:status', (l) => {
   LIC = l;
   paintLicense();
+  paintLicPill();
 });
+
+// ---------- إعلانات من لوحة الاشتراكات ----------
+// صاحب البرنامج يكتب إعلان باللوحة، ويطلع شريط بأعلى البرنامج لحد ما المشترك يسكّره
+async function checkAnnouncement() {
+  let info;
+  try {
+    info = await ts.licenseInfo();
+  } catch {
+    return;
+  }
+  const a = info && info.announce;
+  const bar = $('#ann-bar');
+  if (!a || !a.text || localStorage.getItem('ts5-ann-seen') === a.id) return show(bar, false);
+  $('#ann-text').textContent = a.text;
+  const link = $('#ann-link');
+  show(link, !!a.link);
+  link.onclick = () => ts.openExternal(a.link);
+  $('#ann-close').onclick = () => {
+    localStorage.setItem('ts5-ann-seen', a.id);
+    show(bar, false);
+  };
+  paintIcons(bar);
+  show(bar, true);
+}
+checkAnnouncement();
+setInterval(checkAnnouncement, 3 * 3600 * 1000);
 (async () => {
   LIC = await ts.licenseStatus();
-  if (LIC.enforced && LIC.daysLeft != null && LIC.daysLeft <= 3) toast(LIC.daysLeft ? `اشتراكك ينتهي بعد ${LIC.daysLeft} يوم. جدده حتى ما ينقفل البرنامج.` : 'اشتراكك ينتهي اليوم. جدده حتى ما ينقفل البرنامج.');
+  paintLicPill();
+  if (LIC.enforced && LIC.daysLeft != null && LIC.daysLeft <= 3) toast(LIC.daysLeft ? `اشتراكك ينتهي بعد ${daysAr(LIC.daysLeft)}. جدده حتى ما ينقفل البرنامج.` : 'اشتراكك ينتهي اليوم. جدده حتى ما ينقفل البرنامج.');
 })();

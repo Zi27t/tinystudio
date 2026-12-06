@@ -53,8 +53,37 @@ function clipColor(c) {
 }
 
 // ---------- تعديل وتراجع وحفظ ----------
+// سجل التراجع يحفظ الفرق بين كل خطوة والخطوة الي بعدها بس (مو نسخة كاملة من الحلقة ويه كل تعديل).
+// آخر خطوة بالسجل تبقى نسخة كاملة؛ الي قبلها كل وحدة {d: {p, x, m}}: تنبني من الخطوة الي فوكها
+// (أول p حرف + m + آخر x حرف)
+function histDiff(from, to) {
+  const n = Math.min(from.length, to.length);
+  let p = 0;
+  while (p < n && from.charCodeAt(p) === to.charCodeAt(p)) p++;
+  let x = 0;
+  while (x < n - p && from.charCodeAt(from.length - 1 - x) === to.charCodeAt(to.length - 1 - x)) x++;
+  return { p, x, m: to.slice(p, to.length - x) };
+}
+const histApply = (from, d) => from.slice(0, d.p) + d.m + from.slice(from.length - d.x);
+function histPush(stack, it) {
+  const top = stack[stack.length - 1];
+  if (top && top.s != null) {
+    top.d = histDiff(it.s, top.s);
+    delete top.s;
+  }
+  stack.push(it);
+}
+function histPop(stack) {
+  const it = stack.pop();
+  const top = stack[stack.length - 1];
+  if (top && top.s == null && top.d) {
+    top.s = histApply(it.s, top.d);
+    delete top.d;
+  }
+  return it;
+}
 function pushUndo(before, label) {
-  E.undo.push({ s: before || JSON.stringify(E.edl), label: label || E.nextLabel || 'تعديل', t: Date.now() });
+  histPush(E.undo, { s: before || JSON.stringify(E.edl), label: label || E.nextLabel || 'تعديل', t: Date.now() });
   E.nextLabel = null;
   if (E.undo.length > 300) E.undo.shift();
   E.redo = [];
@@ -112,16 +141,16 @@ function edit(fn, label) {
 const undoState = (it) => (typeof it === 'string' ? { s: it, label: 'تعديل', t: 0 } : it);
 function undo() {
   if (!E.undo.length) return;
-  const it = undoState(E.undo.pop());
-  E.redo.push({ s: JSON.stringify(E.edl), label: it.label, t: it.t });
+  const it = undoState(histPop(E.undo));
+  histPush(E.redo, { s: JSON.stringify(E.edl), label: it.label, t: it.t });
   E.edl = JSON.parse(it.s);
   commit();
   if (typeof renderHistory === 'function') renderHistory();
 }
 function redo() {
   if (!E.redo.length) return;
-  const it = undoState(E.redo.pop());
-  E.undo.push({ s: JSON.stringify(E.edl), label: it.label, t: it.t });
+  const it = undoState(histPop(E.redo));
+  histPush(E.undo, { s: JSON.stringify(E.edl), label: it.label, t: it.t });
   E.edl = JSON.parse(it.s);
   commit();
   if (typeof renderHistory === 'function') renderHistory();
@@ -218,13 +247,18 @@ function renderLight() {
   drawWaves();
 }
 
+// نغيّر حجم اللوحة بس إذا تغيّر فعلاً (تغيير width يمسح ذاكرتها ويحجز وحدة جديدة، وهذا كان يصير ويه كل سكرول)
 function canvasFit(cv, h) {
   const dpr = window.devicePixelRatio || 1;
   const w = tlScroll.clientWidth;
-  cv.width = Math.max(1, Math.round(w * dpr));
-  cv.height = Math.round(h * dpr);
-  cv.style.width = `${w}px`;
-  cv.style.height = `${h}px`;
+  const pw = Math.max(1, Math.round(w * dpr));
+  const ph = Math.round(h * dpr);
+  if (cv.width !== pw || cv.height !== ph) {
+    cv.width = pw;
+    cv.height = ph;
+    cv.style.width = `${w}px`;
+    cv.style.height = `${h}px`;
+  }
   const ctx = cv.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   return { ctx, w };
@@ -312,6 +346,8 @@ function drawWaves() {
       const amp = (h - 22) / 2;
       ctx.fillStyle = c.disabled ? 'rgba(210, 255, 225, 0.2)' : 'rgba(210, 255, 225, 0.55)';
       const g = Math.pow(10, (c.volume || 0) / 20);
+      // كل أعمدة الموجة بمسار واحد ورسمة وحدة (بدل رسمة لكل بكسل)
+      ctx.beginPath();
       for (let x = Math.max(0, Math.floor(x0)); x < Math.min(w, x1); x++) {
         const f0 = (x + left) / E.ppf - c.start;
         const f1 = (x + 1 + left) / E.ppf - c.start;
@@ -320,8 +356,9 @@ function drawWaves() {
         let m = 0;
         for (let i = i0; i < i1 && i < pk.length; i++) if (pk[i] > m) m = pk[i];
         const a = Math.min(amp, (m / 255) * amp * g);
-        ctx.fillRect(x, mid - a, 1, Math.max(1, a * 2));
+        ctx.rect(x, mid - a, 1, Math.max(1, a * 2));
       }
+      ctx.fill();
     }
   }
 }

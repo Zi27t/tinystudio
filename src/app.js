@@ -568,13 +568,24 @@ function setOverlay(msg, spinner, isErr = false, extra = '') {
   show(o, true);
 }
 const hideOverlay = () => show($('#player-overlay'), false);
-function cmd(c, extra = {}) {
+function post(c, extra = {}) {
   if (iframe.contentWindow) iframe.contentWindow.postMessage({ src: 'ts-host', cmd: c, ...extra }, '*');
+}
+// طلبات القفز تتجمع: نرسل آخر فريم مرة وحدة بكل تحديث للشاشة (وأي أمر ثاني يرسل القفز المعلّق قبله حتى يبقى الترتيب صحيح)
+let seekPending = false;
+function flushSeek() {
+  if (!seekPending) return;
+  seekPending = false;
+  post('seek', { frame: P.frame });
+}
+function cmd(c, extra = {}) {
+  if (seekPending) flushSeek();
+  post(c, extra);
 }
 function seek(frame) {
   frame = clamp(Math.round(frame), 0, Math.max(0, (P.duration || edlEnd()) - 1));
   P.frame = frame;
-  cmd('seek', { frame });
+  if (!seekPending) (seekPending = true), requestAnimationFrame(flushSeek);
   scheduleUi();
 }
 ts.on('preview:status', (s) => {
@@ -602,6 +613,7 @@ async function onPreviewReady(d) {
   P.height = d.height;
   hideOverlay();
   if (P.muted) cmd('mute', { muted: true });
+  applyQuality();
   const rate = +$('#tp-rate').value;
   if (rate !== 1) cmd('rate', { rate });
   const r = await ts.loadEdl({ base: d.base || [], fps: d.fps, width: d.width, height: d.height });
@@ -672,6 +684,9 @@ window.addEventListener('message', (e) => {
   }
 });
 $('#tp-play').onclick = () => (SH.rate ? shuttleStop() : cmd('toggle'));
+ts.on('win:state', (w) => {
+  if (w.minimized && P.playing) (typeof shuttleStop === 'function' && SH.rate ? shuttleStop() : cmd('pause'));
+});
 $('#tp-back').onclick = () => seek(P.frame - 1);
 $('#tp-fwd').onclick = () => seek(P.frame + 1);
 $('#tp-in').onclick = () => setIn();
@@ -774,8 +789,22 @@ $('#st-apikey-clear').onclick = () => {
 };
 $('#st-cancel').onclick = () => $('#dlg-settings').close();
 function markThemePick() {
-  $$('#st-theme [data-theme]').forEach((b) => b.classList.toggle('on', b.dataset.theme === document.documentElement.dataset.theme));
+  const r = document.documentElement;
+  $$('#st-theme [data-theme]').forEach((b) => b.classList.toggle('on', b.dataset.theme === r.dataset.theme));
+  $$('#st-ui [data-ui]').forEach((b) => b.classList.toggle('on', b.dataset.ui === r.dataset.ui));
+  $('#st-eco').checked = r.dataset.eco === '1';
+  $('#st-ui-note').textContent =
+    r.dataset.glass === 'css'
+      ? 'ويندوزك ما يدعم الزجاج الحقيقي (يحتاج ويندوز 11)، فالزجاجي يطلع بخلفية متدرجة بدل سطح المكتب.'
+      : 'الزجاجي: خلفية سطح المكتب تبين ورا البرنامج مضببة، ولوحات شفافة وحواف أنعم.';
 }
+$('#st-ui').onclick = (e) => {
+  const b = e.target.closest('[data-ui]');
+  if (!b) return;
+  setUiStyle(b.dataset.ui);
+  markThemePick();
+};
+$('#st-eco').onchange = () => setEco($('#st-eco').checked);
 $('#st-theme').onclick = (e) => {
   const b = e.target.closest('[data-theme]');
   if (!b) return;
