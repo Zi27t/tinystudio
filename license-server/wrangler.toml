@@ -1,0 +1,15 @@
+# سيرفر اشتراكات TinyStudio (Cloudflare Workers + D1)
+name = "tinystudio-license"
+main = "src/worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tinystudio-licenses"
+database_id = "4d8288b5-d1cc-423f-b15f-e4ccccfa728b"

@@ -1,0 +1,39 @@
+/* صفحة تفعيل الاشتراك */
+body.gate { background: radial-gradient(1000px 620px at 50% -25%, var(--gold-soft), transparent 70%), var(--bg); }
+.gate-bar { height: 40px; flex: none; -webkit-app-region: drag; }
+.gate-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px 20px 70px; overflow: auto; }
+.gate-card { width: 100%; max-width: 450px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 18px; padding: 30px 30px 26px; box-shadow: 0 30px 90px var(--shadow); animation: gate-in 0.35s ease-out; }
+@keyframes gate-in { from { opacity: 0; transform: translateY(10px) scale(0.985); } }
+.gate-brand { display: flex; align-items: center; gap: 12px; }
+.gate-brand img { width: 46px; height: 46px; }
+.gate-brand b { display: block; font-size: 17px; }
+.gate-brand span { font-size: 12px; color: var(--muted); }
+.gate h1 { font-size: 21px; font-weight: 600; margin: 26px 0 8px; display: flex; align-items: center; gap: 10px; }
+.gate h1 .ic { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.gate h1 .ic svg { width: 17px; height: 17px; }
+.gate h1 .ic.warn { background: rgba(255, 159, 10, 0.15); color: #ff9f0a; }
+.gate h1 .ic.bad { background: rgba(255, 105, 97, 0.14); color: var(--red); }
+.gate p.lead { color: var(--text-2); line-height: 1.8; margin: 0 0 20px; font-size: 13.5px; }
+.gate p.lead .mono { font-family: Consolas, "Cascadia Mono", monospace; direction: ltr; unicode-bidi: isolate; color: var(--text); }
+.code-in { display: flex; direction: ltr; align-items: center; height: 52px; border: 1px solid var(--line-3); background: var(--field); border-radius: 11px; overflow: hidden; transition: border-color 0.12s, box-shadow 0.12s; }
+.code-in:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
+.code-in b { padding: 0 2px 0 16px; font-family: Consolas, "Cascadia Mono", monospace; font-size: 19px; font-weight: 600; color: var(--muted); }
+.code-in input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: none; box-shadow: none; padding: 0 14px 0 2px; font-family: Consolas, "Cascadia Mono", monospace; font-size: 19px; font-weight: 600; letter-spacing: 1.5px; color: var(--text-hi); }
+.code-in input::placeholder { color: var(--faint); font-weight: 400; }
+.gate button.go { width: 100%; height: 44px; margin-top: 14px; font-size: 14px; border-radius: 10px; justify-content: center; }
+.gate .alt { display: flex; gap: 8px; margin-top: 10px; }
+.gate .alt button { flex: 1; justify-content: center; height: 38px; border-radius: 9px; }
+.gate .or { display: flex; align-items: center; gap: 10px; color: var(--faint); font-size: 12px; margin: 18px 0 12px; }
+.gate .or::before, .gate .or::after { content: ""; flex: 1; height: 1px; background: var(--line-2); }
+.gate .err { color: var(--red); font-size: 13px; min-height: 20px; margin-top: 12px; line-height: 1.65; }
+.contact { margin-top: 16px; padding: 13px 15px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); font-size: 13px; line-height: 1.75; color: var(--text-2); white-space: pre-wrap; user-select: text; }
+.contact b { display: block; color: var(--text); margin-bottom: 2px; }
+.contact a { color: var(--gold-2); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.gate-foot { margin-top: 18px; color: var(--faint); font-size: 12px; text-align: center; user-select: text; }
+.done { text-align: center; padding: 8px 0 4px; }
+.done .tick { width: 66px; height: 66px; border-radius: 50%; margin: 18px auto 14px; display: grid; place-items: center; background: rgba(50, 215, 75, 0.14); color: var(--green); animation: pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.done .tick svg { width: 32px; height: 32px; }
+.done h1 { justify-content: center; margin-top: 0; }
+@keyframes pop { from { transform: scale(0.5); opacity: 0; } }
+.spin { width: 15px; height: 15px; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }

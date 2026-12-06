@@ -182,6 +182,7 @@ function selectSettingsTab(name) {
   $$('#dlg-settings .st-page').forEach((p) => show(p, p.dataset.page === name));
   if (name === 'env') renderEnv($('#st-env'));
   if (name === 'updates') ts.updateState().then((u) => ((UPD = u), paintUpdates()));
+  if (name === 'license') ts.licenseStatus().then((l) => ((LIC = l), paintLicense()));
 }
 $('#st-tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-st]');
@@ -334,4 +335,56 @@ $('#dlg-welcome').addEventListener('cancel', (e) => e.preventDefault());
   $('#app-ver').textContent = st.version ? st.version.replace(/\.0$/, '') : '';
   // أول تشغيل بجهاز جديد: معالج البداية
   if (st.settings && !st.settings.onboarded) openWelcome(0);
+})();
+
+// ---------- الاشتراك ----------
+let LIC = null;
+const licDate = (t) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+};
+function licAgo(t) {
+  const s = (Date.now() - t) / 1000;
+  if (s < 90) return 'هسه';
+  if (s < 3600) return `قبل ${Math.round(s / 60)} دقيقة`;
+  if (s < 86400) return `قبل ${Math.round(s / 3600)} ساعة`;
+  return `قبل ${Math.round(s / 86400)} يوم`;
+}
+function paintLicense() {
+  const box = $('#st-lic');
+  if (!box || !LIC) return;
+  const l = LIC;
+  if (!l.enforced) {
+    box.innerHTML = `<div class="upd-card"><img src="assets/icon-64.png" alt="" /><div><b>نسخة التطوير</b><span>هذي النسخة تشتغل من الكود مباشرة، وما تحتاج اشتراك.</span></div></div>`;
+    return;
+  }
+  const until = l.expires ? `ينتهي ${licDate(l.expires)} · باقي ${l.daysLeft} يوم` : 'مدى الحياة';
+  box.innerHTML = `<div class="upd-card${l.daysLeft != null && l.daysLeft <= 3 ? ' warn' : ''}"><img src="assets/icon-64.png" alt="" /><div><b>اشتراك ${esc(l.plan || '')}</b><span>${until}</span></div></div>
+    <div class="lic-grid">
+      <div><span>الكود</span><code>${esc(l.masked)}</code></div>
+      <div><span>هذا الجهاز</span>${esc(l.device)} · <code>${esc(l.machine)}</code></div>
+      <div><span>آخر تحقق</span>${l.lastCheck ? licAgo(l.lastCheck) : '—'}</div>
+    </div>
+    <div class="ins-actions"><button id="lic-check">${icon('refresh')}تحقق هسه</button><button class="ghost" id="lic-off">${icon('unlock')}شيل الاشتراك من هذا الجهاز</button></div>
+    <p class="muted small">الاشتراك مربوط بهذا الجهاز. إذا راح تغيّر حاسبتك أو تنصّب ويندوز من جديد، شيله من هنا أول حتى تگدر تفعّله على الجديدة.</p>`;
+  paintIcons(box);
+  $('#lic-check').onclick = async (e) => {
+    e.currentTarget.disabled = true;
+    LIC = await ts.licenseCheck();
+    paintLicense();
+    toast('تم التحقق من الاشتراك');
+  };
+  $('#lic-off').onclick = async () => {
+    if (!window.confirm('تشيل الاشتراك من هذا الجهاز؟ البرنامج يرجع لصفحة التفعيل، وتگدر تفعّل نفس الكود على جهاز ثاني.')) return;
+    const r = await ts.licenseDeactivate();
+    if (r.result === 'error') toast(r.error === 'network' ? 'لازم نت حتى تشيل الاشتراك' : 'ما گدرت أشيل الاشتراك', true);
+  };
+}
+ts.on('license:status', (l) => {
+  LIC = l;
+  paintLicense();
+});
+(async () => {
+  LIC = await ts.licenseStatus();
+  if (LIC.enforced && LIC.daysLeft != null && LIC.daysLeft <= 3) toast(LIC.daysLeft ? `اشتراكك ينتهي بعد ${LIC.daysLeft} يوم. جدده حتى ما ينقفل البرنامج.` : 'اشتراكك ينتهي اليوم. جدده حتى ما ينقفل البرنامج.');
 })();

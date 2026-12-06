@@ -903,3 +903,10 @@ button.big { height: 38px; padding: 0 18px; font-size: 13.5px; }
 .wl-summary svg { width: 16px; height: 16px; flex: none; }
 .wl-summary .ok svg { color: var(--green); }
 .wl-summary .warn svg { color: var(--gold); }
+
+/* الاشتراك (الإعدادات) */
+.lic-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.lic-grid > div { background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; }
+.lic-grid span { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+.lic-grid code { direction: ltr; unicode-bidi: isolate; }
+.upd-card.warn { border-color: rgba(255, 159, 10, 0.5); }

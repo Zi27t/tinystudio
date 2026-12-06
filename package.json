@@ -1,7 +1,7 @@
 {
   "name": "tinystudio",
   "productName": "TinyStudio",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "TinyStudio: استوديو مونتاج يبني الحلقات بالكود مع Claude و Remotion",
   "main": "main.js",
   "private": true,

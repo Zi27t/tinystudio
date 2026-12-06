@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:,">
+<title>TinyStudio · الاشتراكات</title>
+<style>
+:root {
+  --bg: #0e0e10; --bg-2: #141417; --panel: #18181b; --panel-2: #1f1f23; --panel-3: #29292e; --line: #26262b; --line-2: #33333a;
+  --text: #ececef; --text-2: #c0c0c7; --muted: #8d8d96; --faint: #5f5f69;
+  --gold: #e5a84f; --gold-2: #f0bb69; --gold-ink: #1f1407; --gold-soft: rgba(229,168,79,.13);
+  --green: #32d74b; --blue: #40a0ff; --orange: #ff9f0a; --red: #ff6961;
+  --r: 10px;
+  color-scheme: dark;
+  font-family: "Segoe UI", "IBM Plex Sans Arabic", Tahoma, sans-serif;
+  font-size: 14px; color: var(--text); background: var(--bg);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { -webkit-font-smoothing: antialiased; }
+.hidden { display: none !important; }
+button { font: inherit; color: inherit; cursor: pointer; }
+input, textarea, select { font: inherit; color: var(--text); }
+.mono { font-family: Consolas, "Cascadia Mono", ui-monospace, monospace; direction: ltr; unicode-bidi: isolate; letter-spacing: .3px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+
+/* أزرار وحقول */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--panel-2); font-weight: 600; font-size: 13px; white-space: nowrap; transition: background .12s, border-color .12s; }
+.btn:hover { background: var(--panel-3); }
+.btn.gold { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); }
+.btn.gold:hover { background: var(--gold-2); }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--text-2); }
+.btn.ghost:hover { background: var(--panel-2); }
+.btn.danger { color: var(--red); }
+.btn.sm { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 7px; }
+.btn:disabled { opacity: .5; cursor: default; }
+.field { width: 100%; height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--bg-2); outline: none; }
+textarea.field { height: auto; min-height: 90px; padding: 10px 12px; resize: vertical; line-height: 1.6; }
+.field:focus { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
+label.lbl { display: block; font-size: 12px; color: var(--muted); margin: 0 2px 6px; font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--bg-2); color: var(--text-2); font-size: 13px; font-weight: 600; }
+.chip:hover { border-color: var(--faint); }
+.chip.on { background: var(--gold-soft); border-color: var(--gold); color: var(--gold-2); }
+
+/* تسجيل الدخول */
+.login { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: radial-gradient(900px 500px at 50% -10%, rgba(229,168,79,.12), transparent 70%), var(--bg); }
+.login-card { width: 100%; max-width: 380px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 30px 26px; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+.brand { display: flex; align-items: center; gap: 10px; }
+.mark { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(145deg, var(--gold-2), #c98a32); display: grid; place-items: center; color: var(--gold-ink); font-weight: 800; font-size: 15px; }
+.brand b { font-size: 16px; }
+.brand span { display: block; font-size: 12px; color: var(--muted); font-weight: 500; }
+.login h1 { font-size: 20px; margin: 26px 0 6px; }
+.login p { margin: 0 0 20px; color: var(--muted); font-size: 13px; }
+.err { color: var(--red); font-size: 13px; min-height: 20px; margin-top: 10px; }
+
+/* الهيكل */
+header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 0 22px; height: 60px; background: rgba(14,14,16,.88); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+nav { display: flex; gap: 4px; margin-inline-start: 18px; }
+nav button { height: 34px; padding: 0 14px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); font-weight: 600; }
+nav button:hover { color: var(--text); background: var(--panel); }
+nav button.on { color: var(--text); background: var(--panel-2); }
+.sp { flex: 1; }
+main { max-width: 1240px; margin: 0 auto; padding: 22px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.card-h { display: flex; align-items: center; gap: 10px; padding: 16px 18px 0; }
+.card-h h2 { font-size: 15px; margin: 0; }
+.card-b { padding: 16px 18px 18px; }
+
+.stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; cursor: pointer; transition: border-color .12s; }
+.stat:hover { border-color: var(--line-2); }
+.stat .n { font-size: 26px; font-weight: 700; line-height: 1.1; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.stat .t { font-size: 12px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+.dot.green { background: var(--green); } .dot.blue { background: var(--blue); } .dot.orange { background: var(--orange); } .dot.red { background: var(--red); } .dot.gold { background: var(--gold); }
+
+.top { display: grid; grid-template-columns: 1.1fr 1fr; gap: 16px; margin-bottom: 16px; align-items: start; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+.stepper { display: flex; align-items: center; height: 38px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--bg-2); overflow: hidden; }
+.stepper button { width: 38px; height: 100%; border: 0; background: transparent; font-size: 18px; color: var(--text-2); }
+.stepper button:hover { background: var(--panel-2); }
+.stepper input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; text-align: center; outline: none; font-weight: 700; }
+.custom-days { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.custom-days .field { width: 110px; }
+
+.made-list { display: flex; flex-direction: column; gap: 8px; max-height: 330px; overflow: auto; }
+.made-item { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--bg-2); border: 1px solid var(--line); }
+.made-item .mono { font-size: 15px; font-weight: 700; flex: 1; color: var(--gold-2); }
+.empty-made { display: grid; place-items: center; text-align: center; min-height: 200px; color: var(--faint); font-size: 13px; line-height: 1.8; }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.search { position: relative; flex: 1; min-width: 200px; max-width: 340px; }
+.search .field { padding-inline-start: 34px; height: 36px; }
+.search svg { position: absolute; inset-inline-start: 11px; top: 10px; width: 16px; height: 16px; color: var(--faint); }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: start; font-size: 12px; color: var(--muted); font-weight: 600; padding: 10px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tbody tr { cursor: pointer; transition: background .1s; }
+tbody tr:hover { background: var(--panel-2); }
+tbody tr:last-child td { border-bottom: 0; }
+td.code { font-weight: 700; font-size: 13.5px; }
+.note { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.badge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.badge.active { background: rgba(50,215,75,.12); color: var(--green); }
+.badge.unused { background: rgba(64,160,255,.12); color: var(--blue); }
+.badge.expired { background: rgba(255,159,10,.12); color: var(--orange); }
+.badge.revoked { background: rgba(255,255,255,.06); color: var(--muted); }
+.badge.soon { background: rgba(255,105,97,.12); color: var(--red); }
+.empty { padding: 50px 20px; text-align: center; color: var(--faint); }
+
+/* النافذة الجانبية */
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 20; }
+.drawer { position: fixed; top: 0; bottom: 0; inset-inline-end: 0; width: min(480px, 100%); background: var(--panel); border-inline-start: 1px solid var(--line-2); z-index: 21; display: flex; flex-direction: column; box-shadow: -20px 0 60px rgba(0,0,0,.4); }
+.drawer-h { display: flex; align-items: center; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.drawer-h .mono { font-size: 17px; font-weight: 700; color: var(--gold-2); }
+.drawer-b { flex: 1; overflow: auto; padding: 18px; }
+.kv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kv div { background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.kv span { display: block; font-size: 11.5px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+.sec { margin-top: 22px; }
+.sec h3 { font-size: 13px; margin: 0 0 10px; color: var(--text-2); }
+.dev { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); margin-bottom: 8px; }
+.dev b { display: block; font-size: 13px; }
+.ev { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 12.5px; }
+.ev:last-child { border-bottom: 0; }
+.ev .muted { margin-inline-start: auto; white-space: nowrap; }
+.inline { display: flex; gap: 8px; }
+
+#toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px); opacity: 0; background: var(--panel-3); border: 1px solid var(--line-2); padding: 10px 18px; border-radius: 10px; font-weight: 600; font-size: 13px; transition: .2s; z-index: 40; pointer-events: none; }
+#toast.on { opacity: 1; transform: translateX(-50%); }
+
+@media (max-width: 1000px) {
+  .stats { grid-template-columns: repeat(3, 1fr); }
+  .top { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  header { padding: 0 14px; gap: 8px; }
+  nav { margin: 0; }
+  nav button { padding: 0 10px; }
+  .brand > div { display: none; }
+  main { padding: 14px; }
+  .stats { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .row { grid-template-columns: 1fr; }
+  thead { display: none; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  tbody tr { padding: 12px 14px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; }
+  td { padding: 0; border: 0; }
+  td.c-plan, td.c-dev, td.c-seen { display: none; }
+  td.c-note { grid-column: 1 / -1; }
+  .search { max-width: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- تسجيل الدخول -->
+<div id="login" class="login hidden">
+  <form class="login-card" id="login-form" autocomplete="on">
+    <div class="brand"><div class="mark">TS</div><div><b>TinyStudio</b><span>لوحة الاشتراكات</span></div></div>
+    <h1>أهلاً بيك</h1>
+    <p>اكتب كلمة سر اللوحة حتى تدخل.</p>
+    <input type="text" name="username" value="admin" autocomplete="username" class="hidden" readonly>
+    <input class="field" type="password" id="pw" name="password" placeholder="كلمة السر" autocomplete="current-password" required>
+    <button class="btn gold" style="width:100%;margin-top:12px;height:40px">دخول</button>
+    <div class="err" id="login-err"></div>
+  </form>
+</div>
+
+<!-- اللوحة -->
+<div id="app" class="hidden">
+  <header>
+    <div class="brand"><div class="mark">TS</div><div><b>TinyStudio</b><span>لوحة الاشتراكات</span></div></div>
+    <nav id="nav">
+      <button data-v="codes" class="on">الأكواد</button>
+      <button data-v="log">السجل</button>
+      <button data-v="settings">الإعدادات</button>
+    </nav>
+    <div class="sp"></div>
+    <button class="btn ghost sm" id="logout">خروج</button>
+  </header>
+
+  <main>
+    <section id="v-codes">
+      <div class="stats" id="stats"></div>
+
+      <div class="top">
+        <div class="card">
+          <div class="card-h"><h2>كود جديد</h2></div>
+          <div class="card-b">
+            <label class="lbl">المدة</label>
+            <div class="chips" id="plans"></div>
+            <div class="custom-days hidden" id="custom-days">
+              <input class="field" type="number" id="cdays" min="1" max="36500" value="15">
+              <span class="muted">يوم</span>
+            </div>
+            <div class="row">
+              <div>
+                <label class="lbl">عدد الأجهزة لكل كود</label>
+                <div class="stepper" data-min="1" data-max="20"><button type="button" data-d="-1">−</button><input id="devs" value="1" inputmode="numeric"><button type="button" data-d="1">+</button></div>
+              </div>
+              <div>
+                <label class="lbl">كم كود</label>
+                <div class="stepper" data-min="1" data-max="100"><button type="button" data-d="-1">−</button><input id="count" value="1" inputmode="numeric"><button type="button" data-d="1">+</button></div>
+              </div>
+            </div>
+            <div style="margin-top:14px">
+              <label class="lbl">ملاحظة (اسم الزبون أو رقمه، اختياري)</label>
+              <input class="field" id="note" maxlength="200" placeholder="مثلاً: علي · 0770...">
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;margin-top:16px">
+              <button class="btn gold" id="create" style="height:40px;padding:0 22px">سوّي الكود</button>
+              <span class="muted small">المدة تبدي من أول مرة ينفعل بيها الكود.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><h2>الأكواد الجديدة</h2><div class="sp"></div><button class="btn sm hidden" id="copy-all">نسخ الكل</button></div>
+          <div class="card-b">
+            <div class="made-list" id="made"><div class="empty-made">الأكواد الي تسويها تطلع هنا.<br>انسخ الكود، أو انسخ رسالة جاهزة تدزها للزبون.</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <div class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input class="field" id="q" placeholder="دوّر بالكود أو الزبون أو اسم الجهاز">
+          </div>
+          <div class="chips" id="filters"></div>
+        </div>
+        <table>
+          <thead><tr><th>الكود</th><th>الباقة</th><th>الزبون</th><th>الحالة</th><th>الأجهزة</th><th>آخر ظهور</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty hidden" id="no-rows">ماكو أكواد هنا.</div>
+      </div>
+    </section>
+
+    <section id="v-log" class="hidden">
+      <div class="card">
+        <div class="card-h"><h2>آخر الأحداث</h2><div class="sp"></div><button class="btn sm" id="log-refresh">تحديث</button></div>
+        <div class="card-b" id="log"></div>
+      </div>
+    </section>
+
+    <section id="v-settings" class="hidden">
+      <div class="card" style="max-width:720px">
+        <div class="card-h"><h2>الإعدادات</h2></div>
+        <div class="card-b">
+          <label class="lbl">رسالة التواصل (تطلع بشاشة التفعيل داخل البرنامج)</label>
+          <textarea class="field" id="s-contact" placeholder="مثلاً: للاشتراك راسلني على تيليگرام ‎@name أو واتساب ‎0770..."></textarea>
+          <div style="margin-top:14px">
+            <label class="lbl">رابط التحميل</label>
+            <input class="field mono" id="s-download" style="text-align:left">
+          </div>
+          <div style="margin-top:14px">
+            <label class="lbl">قالب رسالة الزبون</label>
+            <textarea class="field" id="s-template" style="min-height:150px"></textarea>
+            <div class="muted small" style="margin-top:6px">تگدر تستخدم: <span class="mono">{code}</span> الكود، <span class="mono">{plan}</span> المدة، <span class="mono">{devices}</span> عدد الأجهزة، <span class="mono">{download}</span> رابط التحميل.</div>
+          </div>
+          <div style="margin-top:18px"><button class="btn gold" id="s-save">حفظ</button></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="scrim hidden" id="scrim"></div>
+<aside class="drawer hidden" id="drawer"></aside>
+<div id="toast"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DAY = 86400000;
+const PLANS = [
+  { label: 'شهر', days: 30 },
+  { label: '3 أشهر', days: 90 },
+  { label: '6 أشهر', days: 180 },
+  { label: 'سنة', days: 365 },
+  { label: 'مدى الحياة', days: 0 },
+  { label: 'مخصص', custom: true },
+];
+const FILTERS = [['all', 'الكل'], ['active', 'فعّالة'], ['unused', 'جديدة'], ['soon', 'تنتهي قريب'], ['expired', 'منتهية'], ['revoked', 'ملغية']];
+const STATE = { active: 'فعّال', unused: 'جديد', expired: 'منتهي', revoked: 'ملغي' };
+const ERRORS = {
+  wrong_password: 'كلمة السر غلط.',
+  too_many: 'محاولات هواية. جرّب بعد ربع ساعة.',
+  not_configured: 'كلمة سر اللوحة مو مضبوطة بالسيرفر بعد.',
+  network: 'ما وصلت للسيرفر. تأكد من النت.',
+  bad_code: 'الكود مو موجود.',
+};
+const EVENTS = {
+  activate: 'تفعيل على جهاز جديد', reactivate: 'إعادة تفعيل', deactivate: 'الزبون شال الجهاز', bad_code: 'محاولة بكود غلط', in_use: 'محاولة على جهاز زايد',
+  admin_fail: 'كلمة سر غلط باللوحة', 'admin:revoke': 'إلغاء الكود', 'admin:restore': 'إرجاع الكود', 'admin:extend': 'تمديد', 'admin:lifetime': 'صار مدى الحياة',
+  'admin:note': 'تعديل الملاحظة', 'admin:devices': 'تغيير عدد الأجهزة', 'admin:remove_device': 'شلت جهاز', 'admin:delete': 'حذف الكود',
+};
+let SESSION = localStorage.getItem('tsl-session') || '';
+let SETTINGS = null;
+let PLAN = PLANS[0];
+let FILTER = 'all';
+let LAST_MADE = null;
+let OPEN = null;
+
+// ---------- اتصال ----------
+async function api(path, data) {
+  let r, j;
+  try {
+    r = await fetch('/admin/api/' + path, {
+      method: data ? 'POST' : 'GET',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + SESSION },
+      body: data ? JSON.stringify(data) : undefined,
+    });
+    j = await r.json();
+  } catch {
+    throw new Error('network');
+  }
+  if (r.status === 401 && path !== 'login') {
+    showLogin();
+    throw new Error('login_required');
+  }
+  if (!r.ok) throw new Error(j.error || 'error');
+  return j;
+}
+function toast(t) {
+  const el = $('#toast');
+  el.textContent = t;
+  el.classList.add('on');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.remove('on'), 1800);
+}
+async function copy(text, msg = 'تم النسخ') {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+  toast(msg);
+}
+const fail = (e) => e.message !== 'login_required' && toast(ERRORS[e.message] || 'صار خطأ: ' + e.message);
+
+// ---------- الوقت ----------
+const pad = (n) => String(n).padStart(2, '0');
+const date = (t) => { const d = new Date(t); return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`; };
+const dateTime = (t) => { const d = new Date(t); return `${date(t)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+function ago(t) {
+  if (!t) return '—';
+  const s = (Date.now() - t) / 1000;
+  if (s < 60) return 'هسه';
+  if (s < 3600) return `قبل ${Math.floor(s / 60)} دقيقة`;
+  if (s < 86400) return `قبل ${Math.floor(s / 3600)} ساعة`;
+  if (s < 86400 * 30) return `قبل ${Math.floor(s / 86400)} يوم`;
+  return date(t);
+}
+function left(c, now = Date.now()) {
+  if (c.state === 'revoked') return 'ملغي';
+  if (!c.activated_at) return c.days ? `${c.days} يوم من التفعيل` : 'مدى الحياة';
+  if (!c.expires_at) return 'مدى الحياة';
+  const d = Math.ceil((c.expires_at - now) / DAY);
+  return d <= 0 ? `انتهى ${date(c.expires_at)}` : `باقي ${d} يوم`;
+}
+function badge(c, now = Date.now()) {
+  const soon = c.state === 'active' && c.expires_at && c.expires_at - now < 7 * DAY;
+  return `<span class="badge ${soon ? 'soon' : c.state}">${STATE[c.state]}${c.state === 'active' || c.state === 'expired' ? ' · ' + left(c, now) : ''}</span>`;
+}
+function message(code, plan, devices) {
+  const s = SETTINGS || {};
+  return String(s.template || '{code}')
+    .replaceAll('{code}', code)
+    .replaceAll('{plan}', plan)
+    .replaceAll('{devices}', devices)
+    .replaceAll('{download}', s.download || '');
+}
+
+// ---------- الدخول ----------
+function showLogin() {
+  SESSION = '';
+  localStorage.removeItem('tsl-session');
+  $('#app').classList.add('hidden');
+  $('#login').classList.remove('hidden');
+  setTimeout(() => $('#pw').focus(), 50);
+}
+$('#login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('#login-err').textContent = '';
+  try {
+    const r = await api('login', { password: $('#pw').value });
+    SESSION = r.session;
+    localStorage.setItem('tsl-session', SESSION);
+    $('#pw').value = '';
+    start();
+  } catch (err) {
+    $('#login-err').textContent = ERRORS[err.message] || 'صار خطأ: ' + err.message;
+  }
+});
+$('#logout').onclick = showLogin;
+
+async function start() {
+  $('#login').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+  try {
+    SETTINGS = await api('settings');
+  } catch (e) {
+    return fail(e);
+  }
+  refresh();
+}
+const refresh = () => Promise.all([loadStats(), loadCodes()]).catch(fail);
+
+// ---------- التنقل ----------
+$('#nav').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  $$('#nav button').forEach((x) => x.classList.toggle('on', x === b));
+  ['codes', 'log', 'settings'].forEach((v) => $('#v-' + v).classList.toggle('hidden', v !== b.dataset.v));
+  if (b.dataset.v === 'log') loadLog();
+  if (b.dataset.v === 'settings') fillSettings();
+  if (b.dataset.v === 'codes') refresh();
+});
+
+// ---------- الإحصائيات ----------
+async function loadStats() {
+  const s = await api('stats');
+  const card = (f, t, n, dot) => `<div class="stat" data-f="${f}"><div class="t"><i class="dot ${dot}"></i>${t}</div><div class="n">${n}</div></div>`;
+  $('#stats').innerHTML =
+    card('all', 'كل الأكواد', s.codes, 'gold') +
+    card('active', 'فعّالة', s.active, 'green') +
+    card('unused', 'جديدة', s.unused, 'blue') +
+    card('expired', 'منتهية', s.expired, 'orange') +
+    card('revoked', 'ملغية', s.revoked, '') +
+    card('all', 'أجهزة نشطة هالأسبوع', s.recent, 'green');
+}
+$('#stats').addEventListener('click', (e) => {
+  const c = e.target.closest('.stat');
+  if (c) setFilter(c.dataset.f);
+});
+
+// ---------- إنشاء ----------
+$('#plans').innerHTML = PLANS.map((p, i) => `<button class="chip ${i ? '' : 'on'}" data-i="${i}">${p.label}</button>`).join('');
+$('#plans').addEventListener('click', (e) => {
+  const b = e.target.closest('.chip');
+  if (!b) return;
+  PLAN = PLANS[+b.dataset.i];
+  $$('#plans .chip').forEach((x) => x.classList.toggle('on', x === b));
+  $('#custom-days').classList.toggle('hidden', !PLAN.custom);
+});
+$$('.stepper').forEach((st) => {
+  const inp = $('input', st);
+  const clamp = () => (inp.value = Math.max(+st.dataset.min, Math.min(+st.dataset.max, Math.floor(+inp.value || +st.dataset.min))));
+  st.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    inp.value = +inp.value + +b.dataset.d;
+    clamp();
+  });
+  inp.addEventListener('change', clamp);
+});
+$('#create').onclick = async () => {
+  const days = PLAN.custom ? Math.max(1, Math.floor(+$('#cdays').value || 1)) : PLAN.days;
+  const plan = PLAN.custom ? `${days} يوم` : PLAN.label;
+  const btn = $('#create');
+  btn.disabled = true;
+  try {
+    const r = await api('codes', { count: +$('#count').value, days, plan, max_devices: +$('#devs').value, note: $('#note').value.trim() });
+    LAST_MADE = r;
+    renderMade();
+    $('#note').value = '';
+    toast(r.codes.length === 1 ? 'انسوى الكود' : `انسوت ${r.codes.length} أكواد`);
+    refresh();
+  } catch (e) {
+    fail(e);
+  } finally {
+    btn.disabled = false;
+  }
+};
+function renderMade() {
+  const r = LAST_MADE;
+  $('#copy-all').classList.toggle('hidden', !r || r.codes.length < 2);
+  $('#made').innerHTML = r.codes
+    .map((c) => `<div class="made-item"><span class="mono">${c}</span><button class="btn sm" data-copy="${c}">نسخ</button><button class="btn sm gold" data-msg="${c}">رسالة للزبون</button></div>`)
+    .join('');
+}
+$('#made').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.copy) copy(b.dataset.copy, 'تم نسخ الكود');
+  if (b.dataset.msg) copy(message(b.dataset.msg, LAST_MADE.plan, LAST_MADE.max_devices), 'تم نسخ الرسالة');
+});
+$('#copy-all').onclick = () => LAST_MADE && copy(LAST_MADE.codes.join('\n'), `تم نسخ ${LAST_MADE.codes.length} أكواد`);
+
+// ---------- القائمة ----------
+$('#filters').innerHTML = FILTERS.map(([k, t]) => `<button class="chip ${k === FILTER ? 'on' : ''}" data-f="${k}">${t}</button>`).join('');
+$('#filters').addEventListener('click', (e) => {
+  const b = e.target.closest('.chip');
+  if (b) setFilter(b.dataset.f);
+});
+function setFilter(f) {
+  FILTER = f;
+  $$('#filters .chip').forEach((x) => x.classList.toggle('on', x.dataset.f === f));
+  loadCodes().catch(fail);
+}
+let qTimer;
+$('#q').addEventListener('input', () => {
+  clearTimeout(qTimer);
+  qTimer = setTimeout(() => loadCodes().catch(fail), 250);
+});
+async function loadCodes() {
+  const r = await api(`codes?filter=${FILTER}&q=${encodeURIComponent($('#q').value.trim())}`);
+  $('#no-rows').classList.toggle('hidden', r.codes.length > 0);
+  $('#rows').innerHTML = r.codes
+    .map(
+      (c) => `<tr data-code="${c.code}">
+        <td class="code mono">${c.code}</td>
+        <td class="c-plan">${esc(c.plan)}</td>
+        <td class="c-note"><div class="note">${esc(c.note) || '<span class="muted">—</span>'}</div></td>
+        <td>${badge(c, r.now)}</td>
+        <td class="c-dev">${c.used}/${c.max_devices}</td>
+        <td class="c-seen muted">${ago(c.last_seen)}</td>
+      </tr>`
+    )
+    .join('');
+}
+$('#rows').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr');
+  if (tr) openCode(tr.dataset.code);
+});
+
+// ---------- تفاصيل كود ----------
+async function openCode(code) {
+  OPEN = code;
+  let r;
+  try {
+    r = await api('code?code=' + encodeURIComponent(code));
+  } catch (e) {
+    return fail(e);
+  }
+  const c = r.code;
+  const revoked = c.state === 'revoked';
+  $('#drawer').innerHTML = `
+    <div class="drawer-h">
+      <span class="mono">${c.code}</span>
+      <button class="btn sm" data-a="copy">نسخ</button>
+      <button class="btn sm" data-a="msg">رسالة</button>
+      <div class="sp"></div>
+      <button class="btn ghost sm" data-a="close">إغلاق</button>
+    </div>
+    <div class="drawer-b">
+      <div style="margin-bottom:14px">${badge(c, r.now)}</div>
+      <div class="kv">
+        <div><span>الباقة</span>${esc(c.plan)}</div>
+        <div><span>الانتهاء</span>${c.expires_at ? date(c.expires_at) : c.activated_at ? 'مدى الحياة' : left(c, r.now)}</div>
+        <div><span>انسوى</span>${date(c.created_at)}</div>
+        <div><span>أول تفعيل</span>${c.activated_at ? date(c.activated_at) : '—'}</div>
+      </div>
+
+      <div class="sec">
+        <h3>الملاحظة</h3>
+        <div class="inline"><input class="field" id="d-note" value="${esc(c.note)}" maxlength="200" placeholder="اسم الزبون أو رقمه"><button class="btn" data-a="note">حفظ</button></div>
+      </div>
+
+      <div class="sec">
+        <h3>تمديد</h3>
+        <div class="chips">
+          <button class="chip" data-a="extend" data-days="7">+7 أيام</button>
+          <button class="chip" data-a="extend" data-days="30">+شهر</button>
+          <button class="chip" data-a="extend" data-days="90">+3 أشهر</button>
+          <button class="chip" data-a="extend" data-days="365">+سنة</button>
+          <button class="chip" data-a="lifetime">مدى الحياة</button>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h3>الأجهزة (${r.devices.length} من ${c.max_devices})</h3>
+        ${r.devices.map((d) => `<div class="dev"><div style="flex:1"><b>${esc(d.name) || 'جهاز'}</b><span class="muted small">نسخة ${esc(d.version) || '?'} · آخر ظهور ${ago(d.last_seen)} · من ${date(d.first_seen)}</span></div><button class="btn sm danger" data-a="remove_device" data-device="${esc(d.device)}">شيل</button></div>`).join('') || '<div class="muted small">ما انفعل على أي جهاز بعد.</div>'}
+        <div class="inline" style="margin-top:10px;align-items:center">
+          <span class="muted small">أقصى عدد أجهزة:</span>
+          <div class="stepper" style="width:130px" data-min="1" data-max="20"><button type="button" data-d="-1">−</button><input id="d-devs" value="${c.max_devices}"><button type="button" data-d="1">+</button></div>
+          <button class="btn sm" data-a="devices">حفظ</button>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h3>إجراءات</h3>
+        <div class="chips">
+          ${revoked ? '<button class="btn" data-a="restore">إرجاع الكود</button>' : '<button class="btn danger" data-a="revoke">إلغاء الكود</button>'}
+          <button class="btn danger" data-a="delete">حذف نهائي</button>
+        </div>
+        <div class="muted small" style="margin-top:8px">الإلغاء يقفل البرنامج عند الزبون أول ما يتصل بالنت. تگدر ترجعه بعدين.</div>
+      </div>
+
+      <div class="sec">
+        <h3>السجل</h3>
+        ${r.log.map((l) => `<div class="ev"><span>${esc(EVENTS[l.event] || l.event)}</span><span class="muted">${dateTime(l.at)}</span></div>`).join('') || '<div class="muted small">ماكو أحداث.</div>'}
+      </div>
+    </div>`;
+  const st = $('#drawer .stepper');
+  st.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const inp = $('input', st);
+    inp.value = Math.max(1, Math.min(20, +inp.value + +b.dataset.d));
+  });
+  $('#drawer').classList.remove('hidden');
+  $('#scrim').classList.remove('hidden');
+  $('#drawer').dataset.plan = c.plan;
+  $('#drawer').dataset.devs = c.max_devices;
+}
+function closeDrawer() {
+  OPEN = null;
+  $('#drawer').classList.add('hidden');
+  $('#scrim').classList.add('hidden');
+}
+$('#scrim').onclick = closeDrawer;
+document.addEventListener('keydown', (e) => e.key === 'Escape' && closeDrawer());
+$('#drawer').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-a]');
+  if (!b) return;
+  const a = b.dataset.a;
+  const code = OPEN;
+  if (a === 'close') return closeDrawer();
+  if (a === 'copy') return copy(code, 'تم نسخ الكود');
+  if (a === 'msg') return copy(message(code, $('#drawer').dataset.plan, $('#drawer').dataset.devs), 'تم نسخ الرسالة');
+  if (a === 'delete' && !confirm(`تحذف الكود ${code} نهائياً؟ البرنامج ينقفل عند صاحبه وما تگدر ترجعه.`)) return;
+  if (a === 'revoke' && !confirm(`تلغي الكود ${code}؟ البرنامج ينقفل عند صاحبه أول ما يتصل بالنت.`)) return;
+  if (a === 'remove_device' && !confirm('تشيل هذا الجهاز؟ صاحبه يحتاج يفعّل الكود من جديد.')) return;
+  const payload = { code, action: a };
+  if (a === 'extend') payload.days = +b.dataset.days;
+  if (a === 'note') payload.note = $('#d-note').value.trim();
+  if (a === 'devices') payload.max_devices = +$('#d-devs').value;
+  if (a === 'remove_device') payload.device = b.dataset.device;
+  try {
+    await api('code', payload);
+    toast({ extend: 'تمدد', lifetime: 'صار مدى الحياة', note: 'انحفظت', devices: 'انحفظ', remove_device: 'انشال الجهاز', revoke: 'انلغى الكود', restore: 'رجع الكود', delete: 'انحذف' }[a] || 'تم');
+    if (a === 'delete') closeDrawer();
+    else openCode(code);
+    refresh();
+  } catch (err) {
+    fail(err);
+  }
+});
+
+// ---------- السجل ----------
+async function loadLog() {
+  try {
+    const r = await api('log');
+    $('#log').innerHTML =
+      r.log.map((l) => `<div class="ev"><span>${esc(EVENTS[l.event] || (l.event.startsWith('create:') ? `إنشاء ${l.event.slice(7)} كود` : l.event))}</span>${l.code ? `<span class="mono muted small">${esc(l.code)}</span>` : ''}<span class="muted">${dateTime(l.at)}</span></div>`).join('') ||
+      '<div class="muted">ماكو أحداث بعد.</div>';
+  } catch (e) {
+    fail(e);
+  }
+}
+$('#log-refresh').onclick = loadLog;
+
+// ---------- الإعدادات ----------
+function fillSettings() {
+  const s = SETTINGS || {};
+  $('#s-contact').value = s.contact || '';
+  $('#s-download').value = s.download || '';
+  $('#s-template').value = s.template || '';
+}
+$('#s-save').onclick = async () => {
+  try {
+    SETTINGS = await api('settings', { contact: $('#s-contact').value.trim(), download: $('#s-download').value.trim(), template: $('#s-template').value });
+    toast('انحفظت الإعدادات');
+  } catch (e) {
+    fail(e);
+  }
+};
+
+if (SESSION) start();
+else showLogin();
+</script>
+</body>
+</html>

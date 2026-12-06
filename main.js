@@ -15,7 +15,8 @@ const exporter = require('./lib/exporter');
 const { ClaudeSession, authStatus, openLogin } = require('./lib/claude');
 const envsetup = require('./lib/envsetup');
 const updater = require('./lib/updater');
-const { unpacked } = require('./lib/env');
+const { extFile } = require('./lib/env');
+const license = require('./license');
 
 let win = null;
 // للتجربة: مجلد إعدادات منفصل (يشتغل مثل جهاز صديق جديد بدون ما يلمس إعداداتك)
@@ -588,7 +589,7 @@ function registerIpc() {
   ipcMain.handle('captions:run', (_e, opts) =>
     new Promise(async (resolve) => {
       if (capProc) return resolve({ ok: false, error: 'ترجمة ثانية شغالة' });
-      const script = unpacked(path.join(__dirname, 'lib', 'captions.py'));
+      const script = extFile('captions.py');
       const env = { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' };
       const py = await envsetup.pythonCmd();
       if (!py) return resolve({ ok: false, error: 'ما لگيت Python. ثبّته من الإعدادات ← البيئة.' });
@@ -690,6 +691,36 @@ function registerIpc() {
   });
 }
 
+// ---------- الاشتراك ----------
+// بدون اشتراك فعّال: تنفتح صفحة التفعيل بس، وكل أوامر البرنامج (غير التفعيل والتحديث) ترجع خطأ
+const GATE_OPEN = new Set(['license:status', 'license:activate', 'license:check', 'license:deactivate', 'license:info', 'license:continue', 'update:state', 'update:check', 'update:install', 'app:openExternal']);
+function guardIpc() {
+  const raw = ipcMain.handle.bind(ipcMain);
+  ipcMain.handle = (ch, fn) =>
+    raw(ch, (...args) => {
+      if (!GATE_OPEN.has(ch) && !license.ok()) throw new Error('license_required');
+      return fn(...args);
+    });
+}
+let page = null;
+function showPage() {
+  if (!win || win.isDestroyed()) return;
+  const want = license.ok() ? 'main' : 'gate';
+  if (page === want) return;
+  if (want === 'gate') closeEpisode();
+  page = want;
+  win.loadFile(path.join(__dirname, 'src', want === 'main' ? 'index.html' : 'activate.html'));
+}
+function registerLicenseIpc() {
+  ipcMain.handle('license:status', () => license.status());
+  ipcMain.handle('license:activate', (_e, code) => license.activate(code));
+  ipcMain.handle('license:check', () => license.check());
+  ipcMain.handle('license:deactivate', () => license.deactivate());
+  ipcMain.handle('license:info', () => license.info());
+  // صفحة التفعيل تطلب تفتح البرنامج بعد ما تعرض «تم التفعيل»
+  ipcMain.handle('license:continue', () => (showPage(), license.ok()));
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1560,
@@ -701,12 +732,13 @@ function createWindow() {
     icon: path.join(__dirname, 'src', 'assets', 'icon.png'),
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#141417', symbolColor: '#c9c9d1', height: 40 },
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, devTools: !app.isPackaged },
   });
-  win.loadFile(path.join(__dirname, 'src', 'index.html'));
+  page = null;
+  showPage();
   win.webContents.on('before-input-event', (_e, input) => {
     if (input.type !== 'keyDown') return;
-    if (input.key === 'F12') win.webContents.toggleDevTools();
+    if (input.key === 'F12' && !app.isPackaged) win.webContents.toggleDevTools();
     if (input.key === 'F5') win.webContents.reload();
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -721,6 +753,13 @@ app.whenReady().then(() => {
   // الي عنده قناة من قبل (نسخ قبل 0.6) ما يحتاج معالج البداية
   if (!settings.onboarded && settings.channelDir) (settings.onboarded = true), rememberChannel(settings.channelDir), saveSettings();
   scanChannel();
+  // الاشتراك: إذا انلغى أو انتهى وهو شغال، نسكّر الحلقة ونرجع لصفحة التفعيل
+  license.init((st) => {
+    send('license:status', st);
+    if (!st.ok) showPage();
+  });
+  guardIpc();
+  registerLicenseIpc();
   registerIpc();
   createWindow();
   updater.init(send, () => settings);

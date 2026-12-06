@@ -17,10 +17,20 @@ module.exports = {
   productName: 'TinyStudio',
   copyright: 'TinyStudio',
   directories: { output: 'dist', buildResources: 'build' },
-  files: ['main.js', 'preload.js', 'package.json', 'lib/**/*', 'src/**/*', 'template/**/*', '!template/out/**/*'],
+  files: ['main.js', 'preload.js', 'license.js', 'license-config.json', 'package.json', 'lib/**/*', 'src/**/*', 'template/**/*', '!template/out/**/*'],
   asar: true,
-  // ملفات تشتغل ببرامج ثانية (node وpython وClaude Code) لازم تبقى مفكوكة
-  asarUnpack: ['lib/**', 'template/**', 'node_modules/@anthropic-ai/**'],
+  // كود البرنامج كله يبقى داخل app.asar (محمي بفحص السلامة تحت). المفكوك بس: قالب Remotion الي ينسخ، وملف claude.exe
+  asarUnpack: ['template/**', 'node_modules/@anthropic-ai/claude-agent-sdk-win32-x64/**'],
+  // نسخة من الملفات الي تشغّلها برامج ثانية (node للتصدير وpython للترجمة) برّه app.asar
+  extraResources: [{ from: 'lib', to: 'ext', filter: ['render-edit.mjs', 'tag-loader.cjs', 'tagger.js', 'tsjsx-body.js', 'captions.py'] }],
+  // حماية من التعديل: يرفض يشتغل إذا app.asar تغيّر، ويمنع حقن كود بـ NODE_OPTIONS أو --inspect
+  electronFuses: {
+    runAsNode: true, // يحتاجه التصدير إذا ماكو node بالجهاز
+    enableNodeOptionsEnvironmentVariable: false,
+    enableNodeCliInspectArguments: false,
+    enableEmbeddedAsarIntegrityValidation: true,
+    onlyLoadAppFromAsar: true,
+  },
   electronLanguages: ['ar', 'en-US'],
   win: {
     target: [{ target: 'nsis', arch: ['x64'] }],

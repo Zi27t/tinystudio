@@ -20,6 +20,12 @@ contextBridge.exposeInMainWorld('ts', {
   checkUpdate: () => invoke('update:check'),
   installUpdate: () => invoke('update:install'),
   openExternal: (url) => invoke('app:openExternal', url),
+  licenseStatus: () => invoke('license:status'),
+  licenseActivate: (code) => invoke('license:activate', code),
+  licenseCheck: () => invoke('license:check'),
+  licenseDeactivate: () => invoke('license:deactivate'),
+  licenseInfo: () => invoke('license:info'),
+  licenseContinue: () => invoke('license:continue'),
   getSettings: () => invoke('settings:get'),
   setSettings: (patch) => invoke('settings:set', patch),
 
