@@ -36,6 +36,9 @@ const ACTIONS = [
   A('export', 'file', 'تصدير…', () => openExportDialog(), ['Ctrl+M'], ['Ctrl+E', 'Ctrl+M']),
   A('exportFrame', 'file', 'تصدير الفريم الحالي (PNG)…', () => openExportDialog('png'), ['Ctrl+Shift+E']),
   A('backups', 'file', 'النسخ الاحتياطية…', () => openBackups(), []),
+  A('queue', 'file', 'طابور التصدير…', () => openQueue(), []),
+  A('publish', 'file', 'حزمة النشر…', () => typeof openPublish === 'function' && openPublish(), []),
+  A('shorts', 'file', 'صانع الشورتس…', () => typeof openShorts === 'function' && openShorts(), []),
   A('shortcuts', 'file', 'اختصارات الكيبورد…', () => openKeyEditor(), ['Ctrl+Alt+K']),
   A('settings', 'file', 'الإعدادات…', () => openSettings(), ['Ctrl+,']),
   A('newChannel', 'file', 'قناة جديدة…', () => openNewChannel(), []),
@@ -300,7 +303,7 @@ function refreshShortcutLabels() {
 
 // ---------- شريط القوائم ----------
 const MENUS = [
-  ['ملف', ['save', 'import', '-', 'export', 'exportFrame', '-', 'backups', '-', 'newChannel', 'welcome', 'environment', '-', 'shortcuts', 'settings', 'about']],
+  ['ملف', ['save', 'import', '-', 'export', 'exportFrame', 'queue', '-', 'publish', 'shorts', '-', 'backups', '-', 'newChannel', 'welcome', 'environment', '-', 'shortcuts', 'settings', 'about']],
   ['تعديل', ['undo', 'redo', '-', 'cut', 'copy', 'paste', 'pasteInsert', 'pasteAttrs', '-', 'delete', 'rippleDelete', 'duplicate', '-', 'selectAll', 'deselectAll']],
   ['مقطع', ['speed', 'enable', '-', 'link', 'group', 'ungroup', '-', 'nudgeL', 'nudgeR', 'moveUp', 'moveDown', '-', 'selectAt', 'text', { label: 'خفض الموسيقى تحت الصوت', run: () => autoDuck() }, { label: 'حفظ النص كقالب', run: () => saveTextTemplate() }]],
   ['تسلسل', ['addEdit', 'addEditAll', 'trimStart', 'trimEnd', 'extend', '-', 'lift', 'extract', '-', 'transition', 'audioTransition', 'bothTransition', '-', 'snap', 'rippleMode', '-', 'zoomIn', 'zoomOut', 'zoomFit', '-', { label: 'ترجمة تلقائية من الصوت…', run: () => openCaptions() }]],

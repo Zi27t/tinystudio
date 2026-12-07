@@ -72,7 +72,11 @@ def main():
         os.remove(tmp)
     except OSError:
         pass
-    say(done=True, segments=out)
+    res = {"done": True, "segments": out}
+    # كلمة كلمة بأوقاتها (لترجمة الشورتس المتزامنة)
+    if args.get("wordlist"):
+        res["words"] = [{"start": round(st + a, 3), "end": round(en + a, 3), "text": w} for st, en, w in words if w]
+    say(**res)
 
 
 if __name__ == "__main__":

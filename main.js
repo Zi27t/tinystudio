@@ -1,6 +1,6 @@
 // TinyStudio 0.2: العملية الرئيسية
 // وضعين: «استوديو القناة» (القناة بيها محرك وأفلام وخط إنتاج: نشتغل داخلها) و«مستقل» (مشاريع TinyStudio)
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage, Notification } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -17,6 +17,9 @@ const envsetup = require('./lib/envsetup');
 const updater = require('./lib/updater');
 const { extFile } = require('./lib/env');
 const license = require('./license');
+const queue = require('./lib/queue');
+const aiquick = require('./lib/aiquick');
+const shorts = require('./lib/shorts');
 
 let win = null;
 // للتجربة: مجلد إعدادات منفصل (يشتغل مثل جهاز صديق جديد بدون ما يلمس إعداداتك)
@@ -672,13 +675,149 @@ function registerIpc() {
   ipcMain.handle('export:edit', async (_e, { edl: e, options, dir, name }) => {
     if (!current || !current.target) return { ok: false, log: 'المعاينة لسه ما جاهزة' };
     if ((options.scale || 1) > 1 && !license.has('export4k')) return { ok: false, log: 'تصدير أكبر من 1080p متوفر بالباقة الاحترافية' };
+    if (queue.busy()) return { ok: false, log: 'طابور التصدير شغال هسه. انتظره يخلص، أو وگّفه من نافذة الطابور.' };
     const ext = { h264: 'mp4', h265: 'mp4', prores: 'mov', vp9: 'webm', gif: 'gif', mp3: 'mp3', wav: 'wav', png: 'png', jpeg: 'jpg' }[options.format] || 'mp4';
     const out = path.join(dir, `${projects.safeName(name || 'episode')}.${ext}`);
-    const r = await exporter.exportEdit({ target: current.target, edl: e, fonts: current.fonts || [], mediaBase: preview.base, out, options }, (p) => send('export:progress', p));
+    const r = await queue.exportOne({ target: current.target, edl: e, fonts: current.fonts || [], mediaBase: preview.base, out, options }, (p) => send('export:progress', p));
+    if (r.ok && !win.isFocused()) notify('خلص التصدير', path.basename(out), out);
     if (!r.ok && !r.cancelled) reportError('export', { message: `فشل التصدير (${options.format || 'h264'})`, stack: String(r.log || '').slice(-3000) }, JSON.stringify({ format: options.format, scale: options.scale, encoder: options.encoder, mode: current.target.kind }));
     return { ok: r.ok, file: out, seconds: r.seconds, cached: r.cached, chunks: r.chunks, log: r.ok ? '' : String(r.log || '').slice(-2000) };
   });
   ipcMain.handle('export:cancel', () => exporter.cancel());
+
+  // ---------- حزمة النشر ----------
+  // معلومات الحلقة الي يحتاجها Claude: النص، القناة، المدة (اللقطات تجي من الواجهة)
+  function episodeScript() {
+    try {
+      if (current.mode === 'standalone') return fs.readFileSync(path.join(current.dir, 'script.md'), 'utf8');
+      const d = path.join(profile.filmsDir, current.id, 'inputs');
+      const f = fs.readdirSync(d).find((n) => /script/i.test(n) && /\.(md|txt)$/i.test(n));
+      return f ? fs.readFileSync(path.join(d, f), 'utf8') : '';
+    } catch {
+      return '';
+    }
+  }
+  ipcMain.handle('publish:generate', async (_e, { shots, duration, vertical }) => {
+    requireFeature('publish');
+    if (!current) throw new Error('افتح حلقة أول');
+    const ch = profile ? { name: profile.title || '', description: (profile.config && profile.config.description) || '' } : {};
+    const ctx = { channel: ch, title: current.title, durationSec: Math.round(duration || 0), vertical: !!vertical, script: episodeScript().slice(0, 7000), shots: (shots || []).slice(0, 80) };
+    const system = 'You write YouTube publishing material in Arabic for a video creator. Output exactly one JSON object and nothing else.';
+    const prompt = `Episode data (JSON):\n${JSON.stringify(ctx)}\n\nReturn JSON with these keys:\n- "titles": 3 Arabic titles, each at most 70 characters, curious and honest (no false clickbait), different angles.\n- "description": an Arabic description of 2 to 4 short paragraphs, then one line inviting to subscribe. Do not include chapters or hashtags.\n- "tags": 12 to 18 tags (Arabic and English keywords, no #).\n- "hashtags": 3 Arabic or English hashtags with #.\n- "chapters": [{"t": seconds, "title": Arabic, at most 40 characters}] that follow the episode's parts: the first t is 0, at least 3 chapters, each at least 12 seconds after the previous one, none after ${Math.max(0, Math.round((duration || 0) - 10))}.\n- "thumbs": 3 items [{"t": seconds of a strong visual moment, "text": 2 to 4 punchy Arabic words for a thumbnail, "accent": one word from text to highlight}], at different moments.`;
+    const r = await aiquick.askJson({ system, prompt, settings: runtimeSettings(), effort: 'medium' });
+    return { ...r.data, usage: r.usage };
+  });
+  // صور لقطات الحلقة بدقة الصورة المصغّرة (تجهيز واحد للمشروع لكل الصور)
+  ipcMain.handle('publish:frames', async (_e, { edl: e, frames, scale }) => {
+    requireFeature('publish');
+    if (!current || !current.target) throw new Error('المعاينة لسه ما جاهزة');
+    if (queue.busy() || exporter.busy()) throw new Error('فيه تصدير شغال هسه. انتظره يخلص.');
+    const dir = path.join(app.getPath('temp'), 'tinystudio-thumbs');
+    fs.mkdirSync(dir, { recursive: true });
+    const out = path.join(dir, `frame-${Date.now()}.jpg`);
+    const r = await exporter.exportEdit({ target: current.target, edl: e, fonts: current.fonts || [], mediaBase: preview.base, out, options: { format: 'jpeg', frames, scale: scale || 1, audio: false } }, (p) => send('publish:progress', p));
+    if (!r.ok) throw new Error('ما گدرت أطلّع صور اللقطات: ' + String(r.log || '').slice(-300));
+    return frames.map((_, i) => out.replace(/(\.\w+)$/, `-${i + 1}$1`));
+  });
+  // خطوط القناة للصور المصغّرة (الواجهة ترسم النص بيها)
+  ipcMain.handle('publish:fonts', () => {
+    const list = current && current.mode === 'standalone' ? projectFonts(current.dir) : profile && profile.styleFonts ? profile.styleFonts : [];
+    return (list || []).slice(0, 6).flatMap((f) => {
+      try {
+        const st = fs.statSync(f.path);
+        if (st.size > 6e6) return [];
+        return [{ family: f.family, data: fs.readFileSync(f.path).toString('base64') }];
+      } catch {
+        return [];
+      }
+    });
+  });
+  ipcMain.handle('publish:save', (_e, { dir, name, files }) => {
+    const out = path.join(dir, `${projects.safeName(name || 'episode')}-نشر`);
+    fs.mkdirSync(out, { recursive: true });
+    for (const f of files || []) {
+      const p = path.join(out, path.basename(String(f.name)));
+      if (f.dataUrl) fs.writeFileSync(p, Buffer.from(String(f.dataUrl).split(',')[1] || '', 'base64'));
+      else fs.writeFileSync(p, String(f.text || ''), 'utf8');
+    }
+    shell.openPath(out);
+    return out;
+  });
+
+  // ---------- صانع الشورتس ----------
+  ipcMain.handle('shorts:analyze', async (_e, { clips, shots, count, length, duration }) => {
+    requireFeature('shorts');
+    if (!current) throw new Error('افتح حلقة أول');
+    const vo = (clips || []).filter((c) => c && c.src && fs.existsSync(c.src));
+    let lines = [];
+    let words = [];
+    let note = '';
+    if (vo.length) {
+      try {
+        ({ lines, words } = await shorts.transcribe(vo, (msg) => send('shorts:progress', { msg })));
+      } catch (e) {
+        note = String(e.message || e);
+      }
+    }
+    // بدون كلام مكتوب: نختار من نصوص اللقطات بأوقاتها (أقل دقة)
+    if (!lines.length) lines = (shots || []).filter((s) => s.text).map((s) => ({ start: s.t, end: s.t + s.dur, text: s.text }));
+    if (!lines.length) throw new Error(note || 'ما لگيت كلام بالحلقة: ضيف صوت تعليق بالتايملاين أو نص للقطات');
+    send('shorts:progress', { msg: 'Claude يختار أقوى المقاطع…' });
+    const r = await shorts.pick({ lines, words, shots, title: current.title, count: Math.max(1, Math.min(5, +count || 3)), length: Math.max(15, Math.min(90, +length || 30)), duration: +duration || 0, settings: runtimeSettings() });
+    return { shorts: r.shorts, words, usage: r.usage, note, transcribed: !!words.length };
+  });
+  ipcMain.handle('shorts:create', async (_e, { segments, words, clips, captions, fps }) => {
+    requireFeature('shorts');
+    if (!current) throw new Error('افتح حلقة أول');
+    const list = (segments || []).slice(0, 5);
+    // وضع الاستوديو: خط إنتاج القناة يسوي الشورتس بنفسه، فنرسل المهمة لجلسة Claude
+    if (current.mode === 'studio') {
+      const t = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+      const note = `سوّي ${list.length} شورت عمودي (1080×1920) من هذا الفلم، بنفس ستايل القناة وخط إنتاجها، لهاي المقاطع من الصوت الرئيسي:\n${list.map((s, i) => `${i + 1}. ${t(s.start)} – ${t(s.end)}: «${s.title}» (الخطاف: ${s.hook})`).join('\n')}\nكل شورت فلم عمودي جديد مسجّل، بلقطات أسرع من الأصل، وأول ثانية ونص تشد الانتباه${captions ? '، ويه ترجمة كبيرة كلمة كلمة متزامنة ويه الصوت' : ''}.`;
+      return { studio: true, note };
+    }
+    const tmp = path.join(app.getPath('temp'), 'tinystudio-shorts');
+    fs.mkdirSync(tmp, { recursive: true });
+    const srcFonts = styleMode() ? (profile.styleFonts || []).map((f) => f.path) : projectFonts(current.dir).map((f) => f.path);
+    const made = [];
+    for (let i = 0; i < list.length; i++) {
+      const seg = list[i];
+      send('shorts:progress', { msg: `نجهّز الشورت ${i + 1} من ${list.length}…` });
+      const wav = path.join(tmp, `short-${Date.now()}-${i + 1}.wav`);
+      const durationSec = await shorts.cutAudio(clips || [], seg.start, seg.end, wav);
+      const segWords = (words || []).filter((w) => w.start >= seg.start - 0.05 && w.end <= seg.end + 0.3).map((w) => ({ start: +(w.start - seg.start).toFixed(3), end: +(w.end - seg.start).toFixed(3), text: w.text }));
+      const script = segWords.length ? segWords.map((w) => w.text).join(' ') : seg.hook;
+      const title = `${current.title} · شورت ${i + 1}: ${seg.title}`.slice(0, 120);
+      const p = projects.create(episodesRoot(), { title, script, brief: shorts.shortBrief({ seg, i: i + 1, source: { title: current.title, dir: current.dir }, captions }), voFiles: [{ path: wav, durationSec }], format: 'vertical', fps: fps || 30, fonts: srcFonts });
+      if (captions) fs.writeFileSync(path.join(p.dir, 'public', 'captions.json'), JSON.stringify({ words: segWords }, null, 1));
+      const mf = path.join(p.dir, 'tinystudio.json');
+      const m = JSON.parse(fs.readFileSync(mf, 'utf8'));
+      m.source = { dir: current.dir, title: current.title, from: seg.start, to: seg.end };
+      fs.writeFileSync(mf, JSON.stringify(m, null, 2));
+      try {
+        fs.rmSync(wav, { force: true });
+      } catch {}
+      made.push({ id: p.id, title });
+    }
+    return { made };
+  });
+
+  // ---------- طابور التصدير ----------
+  ipcMain.handle('queue:add', (_e, { edl: e, options, dir, name, title, label }) => {
+    requireFeature('queue');
+    if (!current || !current.target) throw new Error('المعاينة لسه ما جاهزة');
+    if ((options.scale || 1) > 1) requireFeature('export4k');
+    const ext = { h264: 'mp4', h265: 'mp4', prores: 'mov', vp9: 'webm', gif: 'gif', mp3: 'mp3', wav: 'wav' }[options.format] || 'mp4';
+    let out = path.join(dir, `${projects.safeName(name || 'episode')}.${ext}`);
+    // اسمين متشابهين بالطابور: نضيف رقم
+    const taken = new Set(queue.state().jobs.map((j) => j.out.toLowerCase()));
+    for (let i = 2; taken.has(out.toLowerCase()); i++) out = path.join(dir, `${projects.safeName(name || 'episode')}-${i}.${ext}`);
+    return queue.add({ target: current.target, edl: e, fonts: current.fonts || [], mediaBase: preview.base, out, options, title: String(title || current.title || '').slice(0, 120), label: String(label || '').slice(0, 60) });
+  });
+  ipcMain.handle('queue:state', () => queue.state());
+  ipcMain.handle('queue:remove', (_e, id) => queue.remove(+id));
+  ipcMain.handle('queue:clear', () => queue.clearDone());
+  ipcMain.handle('queue:pause', (_e, v) => queue.setPaused(v));
 
   ipcMain.handle('render:start', async (_e, opts = {}) => {
     if (!current) return { ok: false };
@@ -749,6 +888,16 @@ function reportError(kind, err, ctx) {
 }
 process.on('uncaughtException', (e) => reportError('main', e));
 process.on('unhandledRejection', (e) => reportError('main', e));
+
+// ---------- تنبيهات ويندوز (التصدير والطابور) ----------
+function notify(title, body, file) {
+  try {
+    if (!Notification.isSupported()) return;
+    const n = new Notification({ title, body, icon: path.join(__dirname, 'src', 'assets', 'icon.png') });
+    if (file) n.on('click', () => shell.showItemInFolder(file));
+    n.show();
+  } catch {}
+}
 
 // ---------- شكل النافذة: لون أزرار النافذة حسب الثيم، والزجاج الحقيقي من ويندوز 11 ----------
 const CHROME = { black: ['#0b0b0c', '#c9c9d1'], gray: ['#1c1c1c', '#d2d2d2'], white: ['#e6e6e9', '#3c3c44'] };
@@ -874,6 +1023,18 @@ function createWindow() {
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
+  app.setAppUserModelId('com.tinystudio.app');
+  queue.init({
+    change: (s) => {
+      send('queue:status', s);
+      const act = s.jobs.filter((j) => j.state === 'pending' || j.state === 'running');
+      if (win && !win.isDestroyed()) win.setProgressBar(act.length ? Math.max(0.02, (s.jobs.find((j) => j.state === 'running') || { percent: 0 }).percent / 100) : -1);
+    },
+    done: (j, left) => {
+      if (j.state === 'done') notify(left ? `خلص: ${j.title || j.name}` : 'خلص طابور التصدير', left ? `باقي ${left} بالطابور` : `${j.name}`, j.out);
+      else if (j.state === 'failed') notify('ما اكتمل تصدير بالطابور', `${j.title || j.name}`);
+    },
+  });
   loadSettings();
   // الي عنده قناة من قبل (نسخ قبل 0.6) ما يحتاج معالج البداية
   if (!settings.onboarded && settings.channelDir) (settings.onboarded = true), rememberChannel(settings.channelDir), saveSettings();

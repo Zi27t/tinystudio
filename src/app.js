@@ -388,7 +388,7 @@ function updateBar() {
 function updateUsage() {
   const u = S.usage;
   if (!u || !(u.input || u.output || u.cacheRead)) return ($('#usage').textContent = '');
-  $('#usage').textContent = `${fmtK((u.input || 0) + (u.cacheRead || 0) + (u.cacheWrite || 0))} إدخال · ${fmtK(u.output)} إخراج`;
+  $('#usage').textContent = `${fmtK((u.input || 0) + (u.cacheRead || 0) + (u.cacheWrite || 0))} إدخال · ${fmtK(u.output)} إخراج${u.ctx ? ` · المحادثة ${fmtK(u.ctx)}` : ''}`;
 }
 async function sendToClaude(text, kind, display) {
   if (!(await ensureAuth())) return false;
@@ -505,6 +505,8 @@ function addFeed(e) {
     if (e.type === 'user') html = `<div class="msg user">${e.kind ? `<span class="kind">${esc(e.kind)}</span>` : ''}${esc(e.display || e.text || '')}</div>`;
     else if (e.type === 'text') html = `<div class="msg claude">${md(e.text)}</div>`;
     else if (e.type === 'init') return e.model && ($('#claude-new').title = e.model);
+    else if (e.type === 'compacting') html = `<div class="turn-end">نلخّص المحادثة أول حتى نوفر توكنز (كانت ${fmtK(e.ctx)})…</div>`;
+    else if (e.type === 'compact') html = `<div class="turn-end">انلخصت المحادثة: من ${fmtK(e.pre)} إلى ${fmtK(e.post)} توكن. الشغل نفسه محفوظ بالملفات.</div>`;
     else if (e.type === 'result' && !e.isError) html = `<div class="turn-end">خلص Claude هالدور</div>`;
     else if (e.type === 'error' || e.type === 'result') html = `<div class="msg error">${e.needsLogin ? 'حساب Claude مو مسجّل دخول.<br><button class="login-btn">تسجيل الدخول</button>' : esc(e.text || 'صار خطأ')}</div>`;
     if (!html) return;
@@ -761,6 +763,7 @@ async function openSettings() {
   $('#st-model').value = s.model;
   $('#st-effort').value = s.effort;
   $('#st-approve').checked = s.approvePlan !== false;
+  $('#st-tokensaver').checked = s.tokenSaver !== false;
   $('#st-useskills').checked = !!s.useUserSkills;
   $('#st-skills-box').style.opacity = s.useUserSkills ? '1' : '0.45';
   $('#st-apikey').value = '';
@@ -815,7 +818,7 @@ $('#st-theme').onclick = (e) => {
 $('#st-keys-edit').onclick = () => ($('#dlg-settings').close(), openKeyEditor());
 $('#st-save').onclick = async () => {
   const prev = { root: S.settings.projectsRoot, channel: S.settings.channelDir };
-  const patch = { channelDir: draft.channelDir, projectsRoot: draft.projectsRoot, model: $('#st-model').value, effort: $('#st-effort').value, approvePlan: $('#st-approve').checked, useUserSkills: $('#st-useskills').checked, skills: draft.skills };
+  const patch = { channelDir: draft.channelDir, projectsRoot: draft.projectsRoot, model: $('#st-model').value, effort: $('#st-effort').value, approvePlan: $('#st-approve').checked, tokenSaver: $('#st-tokensaver').checked, useUserSkills: $('#st-useskills').checked, skills: draft.skills };
   const key = $('#st-apikey').value.trim();
   if (key) patch.apiKey = key;
   else if (draft.clearKey) patch.apiKey = '';

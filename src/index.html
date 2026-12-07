@@ -19,6 +19,7 @@
     <div class="crumb" id="crumb"></div>
     <div class="spacer"></div>
     <button class="pill upd hidden" id="upd-pill" title="تحديث TinyStudio"><span class="dot"></span><span id="upd-text"></span></button>
+    <button class="pill queue hidden" id="queue-pill" title="طابور التصدير"><span class="mini-spin"></span><span id="queue-pill-text"></span></button>
     <button class="pill lic hidden" id="lic-pill" title="اشتراكك: اضغط للتفاصيل"><span class="dot"></span><span id="lic-pill-text"></span></button>
     <button class="pill" id="auth-pill"><span class="dot"></span><span id="auth-text">فحص حساب Claude…</span></button>
     <button class="icon-btn" id="btn-settings" data-icon="settings" title="الإعدادات"></button>
@@ -67,6 +68,8 @@
         <button class="hidden" id="btn-pause" data-icon="pause">إيقاف مؤقت</button>
         <button class="icon-btn" id="btn-folder" data-icon="folder" title="فتح المجلد"></button>
         <button class="export-pill hidden" id="export-pill"><span class="ep-bar"><span id="ep-fill"></span></span><span id="ep-text">تصدير…</span></button>
+        <button class="ghost" id="btn-shorts" data-icon="film" data-feat="shorts" title="صانع الشورتس">شورتس</button>
+        <button class="ghost" id="btn-publish" data-icon="upload" data-feat="publish" title="حزمة النشر: صور مصغّرة، عنوان، وصف، تاغات، فصول">حزمة النشر</button>
         <button class="primary" id="btn-export" data-icon="download" data-act-id="export">تصدير</button>
       </div>
 
@@ -282,7 +285,7 @@
           <div class="field ex-wide"><span>مجلد الحفظ</span><div class="path-row"><code id="ex-dir"></code><button type="button" id="ex-pick" data-icon="folder">تغيير</button></div></div>
         </div>
         <div class="ex-checks"><label class="check"><input type="checkbox" id="ex-cache" checked /> استخدم الأجزاء الجاهزة (يعيد بس الي تغيّر)</label><label class="check"><input type="checkbox" id="ex-open" checked /> افتح المجلد لما يخلص</label></div>
-        <div class="ex-foot"><div class="ex-summary" id="ex-summary"></div><div class="spacer"></div><button class="ghost hidden" id="ex-channel">رندر القناة (الكود)</button><button class="ghost hidden" id="ex-bake">ثبّت المونتاج بالكود</button><button class="primary big" id="ex-start" data-icon="download">ابدأ التصدير</button></div>
+        <div class="ex-foot"><div class="ex-summary" id="ex-summary"></div><div class="spacer"></div><button class="ghost hidden" id="ex-channel">رندر القناة (الكود)</button><button class="ghost hidden" id="ex-bake">ثبّت المونتاج بالكود</button><button class="ghost" id="ex-queue" data-icon="layers" data-feat="queue">أضف للطابور</button><button class="primary big" id="ex-start" data-icon="download">ابدأ التصدير</button></div>
       </div>
       <div id="ex-progress" class="ex-progress hidden">
         <div class="ex-ring"><div class="ex-pct" id="ex-pct">0%</div><div class="ex-stage" id="ex-stage">تجهيز…</div></div>
@@ -402,6 +405,7 @@
             <label class="field"><span>الموديل</span><select id="st-model"><option value="claude-opus-5-5">Opus 5.5: أفضل جودة</option><option value="claude-sonnet-5-5">Sonnet 5.5: أسرع وأوفر</option><option value="claude-haiku-5-5">Haiku 5.5: الأوفر</option><option value="claude-fable-5-2">Fable 5.2: الأقوى والأغلى</option></select></label>
             <label class="field"><span>مستوى التفكير</span><select id="st-effort"><option value="low">منخفض (أوفر)</option><option value="medium">متوسط</option><option value="high">عالي</option><option value="xhigh">عالي جداً</option><option value="max">أقصى (أبطأ وأغلى)</option></select></label>
           </div>
+          <label class="check"><input type="checkbox" id="st-tokensaver" checked /> توفير التوكنز: Claude يلخّص المحادثة تلقائياً لما تكبر (الشغل محفوظ بالملفات، فالجودة نفسها)</label>
           <label class="check"><input type="checkbox" id="st-approve" /> بحلقات قنوات الستايل: أراجع خطة اللقطات قبل البناء</label>
           <label class="check"><input type="checkbox" id="st-useskills" /> أضيف سكلز عامة من Claude Code مالتي (سكلز القناة تنضاف تلقائياً)</label>
           <div class="field" id="st-skills-box"><span class="row">السكلز العامة <em id="st-skills-count"></em></span><input id="st-skills-search" placeholder="بحث…" /><div class="skills-list" id="st-skills"></div></div>
@@ -444,6 +448,62 @@
         <div class="dlg-actions st-foot"><button type="button" class="primary" id="st-save">حفظ</button><button type="button" class="ghost" id="st-cancel">إغلاق</button></div>
       </div>
     </div>
+  </dialog>
+
+  <!-- حزمة النشر -->
+  <dialog id="dlg-publish" class="publish-dlg">
+    <div class="pb-head"><h2>حزمة النشر</h2><span class="muted small" id="pb-sub"></span><div class="spacer"></div><button type="button" class="icon-btn" id="pb-close" title="إغلاق">×</button></div>
+    <div class="pb-body">
+      <div class="pb-start" id="pb-start">
+        <div class="pb-hero"><span class="pb-ic" data-icon="sparkle"></span><div><b>كل شي تحتاجه حتى تنشر الحلقة</b><span>3 صور مصغّرة من لقطات الحلقة، 3 عناوين، وصف، تاغات، وفصول بأوقاتها جاهزة لليوتيوب.</span></div></div>
+        <ul class="pb-points"><li>Claude يقرا نص الحلقة ولقطاتها ويكتب بموديل خفيف وسؤال واحد، فالتوكنز قليلة جداً.</li><li>الصور تنرسم من لقطات الحلقة نفسها، وتگدر تعدّل نصها ولونها ومكانه مباشرة.</li><li>تنحفظ كلها بمجلد واحد: الصور PNG وملف نصي بالعنوان والوصف والتاغات.</li></ul>
+        <button type="button" class="primary big" id="pb-go" data-icon="sparkle">سوّي الحزمة</button>
+      </div>
+      <div class="pb-busy hidden" id="pb-busy"><div class="spinner"></div><span id="pb-busy-text"></span></div>
+      <div class="pb-result hidden" id="pb-result">
+        <section><h3>الصور المصغّرة</h3><div class="pb-thumbs" id="pb-thumbs"></div></section>
+        <section><h3>العنوان <em class="muted small">اختار واحد، وتگدر تعدّله</em></h3><div id="pb-titles"></div></section>
+        <section class="pb-two">
+          <div><h3>الوصف <button type="button" class="small-btn" id="pb-copy-desc">نسخ مع الفصول</button></h3><textarea id="pb-desc" rows="8"></textarea></div>
+          <div><h3>الفصول</h3><div id="pb-chapters"></div><h3 style="margin-top:14px">التاغات <button type="button" class="small-btn" id="pb-copy-tags">نسخ</button></h3><div class="pb-tags" id="pb-tags"></div></div>
+        </section>
+      </div>
+    </div>
+    <div class="pb-foot"><span class="muted small" id="pb-usage"></span><div class="spacer"></div><button type="button" class="ghost hidden" id="pb-again" data-icon="refresh">سوّي من جديد</button><button type="button" class="primary hidden" id="pb-save" data-icon="download">احفظ الحزمة بمجلد</button></div>
+  </dialog>
+
+  <!-- صانع الشورتس -->
+  <dialog id="dlg-shorts" class="shorts-dlg">
+    <div class="pb-head"><h2>صانع الشورتس</h2><span class="muted small" id="sh-sub"></span><div class="spacer"></div><button type="button" class="icon-btn" id="sh-close" title="إغلاق">×</button></div>
+    <div class="pb-body">
+      <div class="pb-start" id="sh-setup">
+        <div class="pb-hero"><span class="pb-ic" data-icon="film"></span><div><b>شورتس عمودية من حلقتك، بنفس الستايل</b><span>Claude يختار أقوى المقاطع، وكل مقطع يصير حلقة عمودية جديدة بصوتها، وترجمة كلمة كلمة، وتعليمات تاخذ الشخصيات والألوان من الحلقة الأصلية.</span></div></div>
+        <div class="sh-opts">
+          <label class="field"><span>كم شورت</span><select id="sh-count"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+          <div class="field"><span>طول كل شورت</span><div class="pb-chips" id="sh-lens"><button type="button" class="small-btn" data-len="20">20 ث</button><button type="button" class="small-btn on" data-len="30">30 ث</button><button type="button" class="small-btn" data-len="45">45 ث</button><button type="button" class="small-btn" data-len="60">60 ث</button></div></div>
+        </div>
+        <label class="check"><input type="checkbox" id="sh-captions" checked /> ترجمة كبيرة كلمة كلمة متزامنة ويه الصوت</label>
+        <ul class="pb-points"><li>كلام الحلقة ينكتب على جهازك (faster-whisper) بدون توكنز، وينحفظ للمرة الجاية.</li><li>اختيار المقاطع بموديل خفيف وسؤال واحد.</li><li>البناء نفسه يصير لما تفتح كل شورت وتضغط «ابدأ»، مثل أي حلقة.</li></ul>
+        <button type="button" class="primary big" id="sh-go" data-icon="sparkle">حلّل الحلقة واختار المقاطع</button>
+      </div>
+      <div class="pb-busy hidden" id="sh-busy"><div class="spinner"></div><span id="sh-busy-text"></span></div>
+      <div class="hidden" id="sh-list">
+        <div class="sh-note hidden" id="sh-note"></div>
+        <div class="sh-items" id="sh-items"></div>
+        <div class="pb-foot" style="padding:12px 0 0;border:0"><span class="muted small" id="sh-usage"></span><div class="spacer"></div><button type="button" class="ghost" id="sh-again" data-icon="refresh">اختيار من جديد</button><button type="button" class="primary" id="sh-make">سوّي الشورتس</button></div>
+      </div>
+      <div class="hidden" id="sh-done">
+        <div class="pb-hero" style="margin-bottom:12px"><span class="pb-ic" data-icon="check"></span><div><b>الشورتس جاهزة للبناء</b><span>افتح كل شورت واضغط «ابدأ الإنتاج» حتى Claude يبنيه بنفس ستايل الحلقة.</span></div></div>
+        <div id="sh-made"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- طابور التصدير -->
+  <dialog id="dlg-queue" class="queue-dlg">
+    <div class="q-head"><h2>طابور التصدير</h2><div class="spacer"></div><button type="button" class="small-btn" id="q-pause">وگّف</button><button type="button" class="small-btn ghost" id="q-clear">امسح الخالصة</button><button type="button" class="small-btn ghost" id="q-close">إغلاق</button></div>
+    <p class="muted small q-hint">الحلقات تتصدر ورا بعض بالخلفية، حتى لو فتحت حلقة ثانية. ويندوز ينبهك لما تخلص كل وحدة.</p>
+    <div class="q-list" id="queue-list"></div>
   </dialog>
 
   <!-- سؤال إرسال تقرير خطأ -->
@@ -514,6 +574,7 @@
   <script src="layout.js"></script>
   <script src="app.js"></script>
   <script src="setup.js"></script>
+  <script src="production.js"></script>
   <script src="keys.js"></script>
 </body>
 </html>

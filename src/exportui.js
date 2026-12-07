@@ -3,6 +3,7 @@ const EX = { caps: null, running: false, result: null, opts: null };
 const EX_PRESETS = [
   { id: 'yt', label: 'يوتيوب 1080p', sub: 'H.264 · كرت الشاشة', o: { format: 'h264', encoder: 'gpu', scale: 1, crf: 19 } },
   { id: '4k', label: '4K', sub: 'H.264 · 3840×2160', feat: 'export4k', o: { format: 'h264', encoder: 'gpu', scale: 2, crf: 18 } },
+  { id: 'shorts', label: 'شورتس · ريلز · تيك توك', sub: '1080×1920', o: { format: 'h264', encoder: 'gpu', scale: 1, crf: 20 } },
   { id: 'draft', label: 'مسودة سريعة', sub: '540p · للمراجعة', o: { format: 'h264', encoder: 'gpu', scale: 0.5, crf: 28 } },
   { id: 'hevc', label: 'H.265', sub: 'نفس الجودة بحجم أصغر', o: { format: 'h265', encoder: 'gpu', scale: 1, crf: 21 } },
   { id: 'prores', label: 'ProRes', sub: 'MOV للمونتاج', o: { format: 'prores', scale: 1 } },
@@ -96,11 +97,21 @@ async function openExportDialog(preset) {
   const studio = S.ep.mode === 'studio';
   show($('#ex-channel'), studio);
   show($('#ex-bake'), studio);
+  // الشورتس: الحلقة العمودية تطلع 1080×1920 مباشرة؛ الأفقية تطلع عمودية بخلفية مضببة
+  const sh = EX_PRESETS.find((x) => x.id === 'shorts');
+  const vertical = P.height > P.width;
+  sh.sub = vertical ? '1080×1920' : 'عمودي بخلفية مضببة';
+  sh.o = { format: 'h264', encoder: 'gpu', crf: 20, scale: vertical ? +(1080 / P.width).toFixed(4) : 1, vfit: !vertical };
+  EX.preset = null;
+  EX.vfit = false;
   $('#ex-presets').innerHTML = EX_PRESETS.map((p) => `<button class="exp" data-p="${p.id}" ${p.feat && !feat(p.feat) ? 'data-locked' : ''}><b>${esc(p.label)}</b><span>${esc(p.sub)}</span></button>`).join('');
   $('#ex-presets').querySelectorAll('.exp').forEach((b) =>
     b.addEventListener('click', () => {
       const p = EX_PRESETS.find((x) => x.id === b.dataset.p);
       if (p.feat && !needPro(p.feat)) return;
+      EX.preset = p.id;
+      EX.vfit = !!p.o.vfit;
+      if (p.o.scale && ![...$('#ex-scale').options].some((o) => +o.value === p.o.scale)) $('#ex-scale').insertAdjacentHTML('beforeend', `<option value="${p.o.scale}">${Math.round(P.width * p.o.scale)}×${Math.round(P.height * p.o.scale)}</option>`);
       if (p.o.format) $('#ex-format').value = p.o.format;
       if (p.o.encoder) $('#ex-encoder').value = p.o.encoder;
       if (p.o.scale) $('#ex-scale').value = String(p.o.scale);
@@ -166,6 +177,7 @@ $('#ex-start').onclick = async () => {
     audio: audio !== 'none',
     audioBitrate: audio === 'none' ? '256k' : audio,
     useCache: $('#ex-cache').checked,
+    vfit: !!EX.vfit,
   };
   const dir = $('#ex-dir').textContent;
   const name = $('#ex-name').value.trim() || 'episode';
