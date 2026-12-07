@@ -89,16 +89,19 @@
           </div>
           <div class="pbody" id="side-inspector"><div id="inspector" class="inspector"></div></div>
           <div class="pbody chatbody hidden" id="side-claude">
-            <div class="cc-head"><span class="cc-brand"><span class="cc-star">✻</span>Claude</span><div class="spacer"></div><div class="cc-ctx" id="cc-ctx"><span id="cc-ctx-txt"></span><span class="cc-ctx-bar"><i id="cc-ctx-fill"></i></span></div></div>
+            <div class="cc-head"><span class="cc-brand"><span class="cc-star">✻</span>Claude</span><div class="spacer"></div><button type="button" class="cc-budget" id="cc-budget"><span id="cc-budget-t">ميزانية</span><span class="cc-budget-bar"><i id="cc-budget-fill"></i></span></button><div class="cc-ctx" id="cc-ctx"><span id="cc-ctx-txt"></span><span class="cc-ctx-bar"><i id="cc-ctx-fill"></i></span></div><button type="button" class="cc-hbtn" id="cc-search-btn" data-icon="zoom-in" title="بحث بالمحادثة (Ctrl+F)"></button></div>
+            <div class="cc-search hidden" id="cc-search"><input id="cc-s-q" placeholder="ابحث بالمحادثة…" autocomplete="off" /><span class="cc-s-n" id="cc-s-n"></span><button type="button" id="cc-s-prev" title="الأقدم">↑</button><button type="button" id="cc-s-next" title="الأحدث">↓</button><button type="button" id="cc-s-x" title="إغلاق">×</button><div class="cc-s-old" id="cc-s-old"></div></div>
             <div id="feed" class="feed cc-feed"></div>
             <div class="cc-plan hidden" id="cc-plan"><button type="button" class="cc-plan-head" id="cc-plan-head"><span class="cc-plan-title">خطة العمل</span><span class="cc-plan-n" id="cc-plan-n"></span><span class="cc-plan-cur" id="cc-plan-cur"></span><span class="chev">‹</span></button><ol class="cc-plan-list" id="cc-plan-list"></ol></div>
+            <div class="cc-queue hidden" id="cc-queue"></div>
             <div class="cc-status hidden" id="cc-status"><span class="cc-spin" id="cc-spin">✻</span><span class="cc-st-txt" id="cc-st-txt"></span><span class="cc-st-meta" id="cc-st-meta"></span><button type="button" class="cc-stop" id="cc-stop">إيقاف <kbd>Esc</kbd></button></div>
             <div class="composer cc-composer">
               <div class="chips" id="chips"></div>
               <div class="target" id="target"><span id="target-text">رسالة لـ Claude</span><button class="x hidden" id="target-clear">×</button></div>
               <div class="cc-box">
-                <textarea id="note" rows="2" placeholder="اكتب لـ Claude… (Ctrl+Enter للإرسال)"></textarea>
-                <div class="cc-bar"><select id="cc-model" title="الموديل"></select><select id="cc-effort" title="مستوى التفكير"></select><div class="spacer"></div><button class="send" id="btn-send" data-icon="send" title="إرسال (Ctrl+Enter)"></button></div>
+                <div class="cc-ac hidden" id="cc-ac"></div>
+                <textarea id="note" rows="2" placeholder="اكتب لـ Claude… ( / للأوامر، @ للقطات والملفات، Ctrl+Enter للإرسال)"></textarea>
+                <div class="cc-bar"><select id="cc-model" title="الموديل"></select><select id="cc-effort" title="مستوى التفكير"></select><button type="button" class="cc-tbtn" id="cc-ask" data-icon="lock">اسألني قبل</button><div class="spacer"></div><span class="cc-mic-t" id="cc-mic-t"></span><button type="button" class="cc-mic" id="cc-mic" data-icon="mic" title="ملاحظة بالصوت: اضغط واحچي"></button><button class="send" id="btn-send" data-icon="send" title="إرسال (Ctrl+Enter)"></button></div>
               </div>
             </div>
           </div>
@@ -615,6 +618,20 @@
     </form>
   </dialog>
 
+  <!-- شنو الجديد (لكل تحديث) -->
+  <dialog id="dlg-news" class="small-dlg news-dlg">
+    <div class="dlg">
+      <div class="nw-head"><img src="assets/icon.png" alt="" class="nw-logo" /><h2 id="nw-title">شنو الجديد</h2></div>
+      <div class="nw-list" id="nw-list"></div>
+      <div class="dlg-actions"><button type="button" class="primary" id="nw-ok">تمام</button><button type="button" class="ghost" id="nw-10">ميزات 1.0</button></div>
+    </div>
+  </dialog>
+
+  <!-- تأكيد -->
+  <dialog id="dlg-confirm" class="small-dlg">
+    <div class="dlg"><h2 id="cf-title"></h2><p id="cf-text" class="cf-text"></p><div class="dlg-actions"><button type="button" class="primary" id="cf-ok"></button><button type="button" class="ghost" id="cf-cancel"></button></div></div>
+  </dialog>
+
   <!-- طابور الإنتاج -->
   <dialog id="dlg-autoprod" class="ap-dlg">
     <div class="dlg">
@@ -720,6 +737,7 @@
   <script src="setup.js"></script>
   <script src="production.js"></script>
   <script src="chat.js"></script>
+  <script src="chat2.js"></script>
   <script src="share.js"></script>
   <script src="sounds.js"></script>
   <script src="brand.js"></script>

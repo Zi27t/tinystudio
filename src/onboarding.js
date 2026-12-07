@@ -40,7 +40,10 @@ function closeWhatsNew() {
   el.classList.add('out');
   setTimeout(() => (show(el, false), el.classList.remove('out')), 420);
   localStorage.setItem('ts-seen-1.0', '1');
-  ts.setSettings({ seenWelcome: '1.0' }).catch(() => {});
+  // شاشة 1.0 الكبيرة تغطي الجديد لحد هسه
+  const cur = NEWS.cur || '1.0';
+  localStorage.setItem('ts-news', cur);
+  ts.setSettings({ seenWelcome: '1.0', lastNews: cur }).catch(() => {});
   // أول مرة بالمونتاج: الجولة
   setTimeout(maybeTour, 700);
 }
@@ -80,13 +83,66 @@ document.addEventListener(
 })();
 // نعرضها مرة وحدة: بعد تحديث لـ 1.x، أو أول تشغيل بعد معالج البداية
 const ONB = { seenTour: false };
+// ================= «شنو الجديد» لكل تحديث (1.1 وبعدها) =================
+const WHATS_NEW = {
+  '1.1': [
+    { icon: 'sparkle', color: '#d97757', title: 'شريط Claude مثل Claude Code', text: 'تشوف شنو جاي يفكر بيه، وخطة عمله والخطوة الحالية، وكل أداة وحالتها، وكم صارله يشتغل. وEsc يوگّفه.' },
+    { icon: 'layers', color: '#0a84ff', title: 'سياق مليون توكن', text: 'Claude يتذكر كل المحادثة ويلخّصها بس لما تمتلي. وتختار الموديل ومستوى التفكير من شريط الكتابة.' },
+    { icon: 'pointer', color: '#bf5af2', title: 'مؤشر مثل ماك', text: 'من الإعدادات ← عام: سهم ماك وتمييز ناعم ينزلق بين الأزرار.' },
+    { icon: 'check', color: '#30d158', title: 'إصلاحات', text: 'الكتابة بملاحظات Claude، والنسخ واللصق وقائمة كلك يمين، والأزرار الي ما كانت تشتغل بحلقات الاستوديو.' },
+  ],
+  '1.2': [
+    { icon: 'mic', color: '#ff375f', title: 'ملاحظة بالصوت', text: 'اضغط المايكروفون بشريط Claude واحچي، وتنكتب ملاحظتك بالعربي على جهازك بدون توكنز.' },
+    { icon: 'layers', color: '#ff9f0a', title: 'طابور رسائل', text: 'اكتب وClaude شغال: رسالتك تنتظر دورها، وتگدر تعدّلها أو تحذفها أو ترسلها هسه.' },
+    { icon: 'text', color: '#0a84ff', title: 'أوامر «/» و«@»', text: '/كمّل، /وين وصلت، /خطة، /لخّص، /جلسة جديدة… و@ تذكر لقطة أو ملف بالاسم.' },
+    { icon: 'lock', color: '#30d158', title: 'اسألني قبل', text: 'Claude يطلب موافقتك قبل الحذف وGit والتثبيت والأوامر الطويلة، ويه «اسمح دائماً لهذا النوع».' },
+    { icon: 'copy', color: '#64d2ff', title: 'نسخ وتعديل وبحث', text: 'زر نسخ على كل رسالة، وعدّل وأرسل رسائلك، وبحث بكل محادثة الحلقة (Ctrl+F).' },
+    { icon: 'tag', color: '#bf5af2', title: 'ميزانية توكنز (اختيارية)', text: 'حدد سقف لكل حلقة، والشريط يبين كم صرفت وينبهك قبل ما توصل.' },
+  ],
+};
+const NEWS = { cur: null };
+const verKey = (v) => String(v || '').split('.').slice(0, 2).join('.');
+const verNum = (k) => String(k || '0.0').split('.').map(Number).reduce((a, b) => a * 1000 + (b || 0), 0);
+function openNews(fromKey) {
+  const cur = NEWS.cur || Object.keys(WHATS_NEW).pop();
+  const keys = Object.keys(WHATS_NEW)
+    .filter((k) => verNum(k) > verNum(fromKey || '1.0') && verNum(k) <= verNum(cur))
+    .sort((a, b) => verNum(b) - verNum(a));
+  if (!keys.length) return false;
+  $('#nw-title').textContent = `شنو الجديد بـ TinyStudio ${keys[0]}`;
+  $('#nw-list').innerHTML = keys
+    .map((k, i) => `${keys.length > 1 ? `<div class="nw-ver">${i ? 'وقبلها ' : ''}${k}</div>` : ''}${WHATS_NEW[k].map((c) => `<div class="nw-item"><div class="w10-cic nw-ic" style="--c:${c.color}">${icon(c.icon)}</div><div><b>${esc(c.title)}</b><p>${esc(c.text)}</p></div></div>`).join('')}`)
+    .join('');
+  $('#dlg-news').showModal();
+  T('news');
+  return true;
+}
+function closeNews() {
+  $('#dlg-news').close();
+  const cur = NEWS.cur || Object.keys(WHATS_NEW).pop();
+  localStorage.setItem('ts-news', cur);
+  ts.setSettings({ lastNews: cur }).catch(() => {});
+}
+$('#nw-ok').onclick = closeNews;
+$('#nw-10').onclick = () => (closeNews(), openWhatsNew());
+// من القائمة: كل الجديد بعد 1.0
+function openWhatsNewMenu() {
+  if (!openNews('1.0')) openWhatsNew();
+}
+
 async function maybeWhatsNew() {
   try {
     const st = await ts.appState();
     ONB.seenTour = !!(st.settings && st.settings.seenTour);
+    NEWS.cur = verKey(st.version);
     const major = +(String(st.version).split('.')[0] || 0);
     if (major < 1) return;
-    if (localStorage.getItem('ts-seen-1.0') || (st.settings && st.settings.seenWelcome === '1.0')) return;
+    if (localStorage.getItem('ts-seen-1.0') || (st.settings && st.settings.seenWelcome === '1.0')) {
+      // شاف ترحيب 1.0: نعرض بس الجديد من آخر نسخة شافها
+      const last = (st.settings && st.settings.lastNews) || localStorage.getItem('ts-news') || '1.0';
+      if (verNum(NEWS.cur) > verNum(last) && !$('#dlg-welcome').open) setTimeout(() => openNews(last), 300);
+      return;
+    }
     // معالج البداية مفتوح (مستخدم جديد): ننتظره يخلص
     if ($('#dlg-welcome').open) {
       $('#dlg-welcome').addEventListener('close', () => setTimeout(openWhatsNew, 500), { once: true });
@@ -182,7 +238,7 @@ const tourTimer = setInterval(() => (tourSeen() ? clearInterval(tourTimer) : may
 const HELP = [
   { id: 'start', title: 'البداية', body: 'TinyStudio يبني حلقات الفيديو بالكود ويه Claude، وبعدين تعدّلها بمونتاج مثل بريمير.\n\n1. اختار قناتك (أو سوّي قناة جديدة) من الصفحة الرئيسية.\n2. اضغط «حلقة جديدة»، واكتب العنوان والنص، وضيف صوت التعليق والملفات.\n3. افتح الحلقة واضغط «ابدأ الإنتاج». Claude يكتب خطة اللقطات أول، تراجعها وتوافق، وبعدين يبني اللقطات وحدة وحدة.\n4. عدّل بالتايملاين أو اكتب ملاحظات لـ Claude، وبالأخير صدّر.' },
   { id: 'channels', title: 'القنوات', body: 'ثلاث أنواع:\n• استوديو كامل: مجلد قناة بيه محرك وخط إنتاج خاص، TinyStudio يشتغل داخله.\n• قناة ستايل: أي مجلد بيه تعليمات القناة (CLAUDE.md أو STYLE.md) وخطوطها وصورها وسكلزها. الحلقات تنبني بستايلها.\n• بدون قناة: ستايل وثائقي نظيف.\n\nتبدّل القناة من الإعدادات ← القناة. أكثر من قناة ميزة احترافية.' },
-  { id: 'claude', title: 'Claude والملاحظات', body: 'تبويب Claude بالجنب، بشكل مثل Claude Code:\n• اكتب أي ملاحظة بالعربي وهو يعدّل الحلقة (Ctrl+Enter للإرسال، وEnter سطر جديد).\n• «تفكير»: ملخص شنو جاي يفكر بيه، تفتحه بكلك.\n• «خطة العمل»: الخطوات الي كتبها Claude، والخطوة الحالية، وكم خلص منها.\n• الأدوات: كل ملف يقراه أو يعدّله وكل أمر يشغّله، بنقطة صفرة وهو شغال، وخضرة لما يخلص، وحمرة إذا فشل. كلك عليها تشوف التفاصيل.\n• سطر الحالة: شنو يسوي هسه وكم صارله، وEsc يوگّفه.\n• فوق: حجم المحادثة من المليون توكن. وتحت: الموديل ومستوى التفكير.\n• حدد لقطة أو مقطع زمني قبل ما تكتب، والملاحظة تروح لهذا الجزء بس.\n\nالتعديلات البسيطة (توقيت، نصوص، صوت، انتقالات) تصير بملف المونتاج بدل الكود، فتوفر توكنز.' },
+  { id: 'claude', title: 'Claude والملاحظات', body: 'تبويب Claude بالجنب، بشكل مثل Claude Code:\n• اكتب أي ملاحظة بالعربي وهو يعدّل الحلقة (Ctrl+Enter للإرسال، وEnter سطر جديد).\n• «تفكير»: ملخص شنو جاي يفكر بيه، تفتحه بكلك.\n• «خطة العمل»: الخطوات الي كتبها Claude، والخطوة الحالية، وكم خلص منها.\n• الأدوات: كل ملف يقراه أو يعدّله وكل أمر يشغّله، بنقطة صفرة وهو شغال، وخضرة لما يخلص، وحمرة إذا فشل. كلك عليها تشوف التفاصيل.\n• سطر الحالة: شنو يسوي هسه وكم صارله، وEsc يوگّفه.\n• فوق: حجم المحادثة من المليون توكن. وتحت: الموديل ومستوى التفكير.\n• حدد لقطة أو مقطع زمني قبل ما تكتب، والملاحظة تروح لهذا الجزء بس.\n• 🎤 المايكروفون: اضغط واحچي، وتنكتب ملاحظتك بالعربي على جهازك (بدون توكنز). Esc يلغي التسجيل.\n• «/» للأوامر: /كمّل، /وين وصلت، /خطة، /لخّص، /جلسة جديدة، /ميزانية… و«@» تذكر لقطة (@03) أو ملف (@script.md).\n• تكتب وClaude شغال: رسالتك تنتظر بالطابور فوق الكتابة، وتعدّلها أو تحذفها أو ترسلها هسه.\n• مرّر على أي رسالة: نسخ، وعلى رسائلك: عدّل وأرسل، أو أرسلها مرة ثانية. والبحث بالعدسة فوق (Ctrl+F).\n• «اسألني قبل» (تحت جنب الموديل): Claude يطلب موافقتك قبل الحذف وGit والتثبيت والأوامر الطويلة.\n• «ميزانية» فوق: سقف توكنز اختياري للحلقة، وينبهك قبل ما توصل.\n\nالتعديلات البسيطة (توقيت، نصوص، صوت، انتقالات) تصير بملف المونتاج بدل الكود، فتوفر توكنز.' },
   { id: 'limits', title: 'حدود الاستخدام والسياق', body: 'بالإعدادات ← حساب Claude تشوف حدود حسابك: الجلسة (تتجدد كل 5 ساعات) والأسبوع، ومتى تتجدد. ونفس النسب تطلع بشريط Claude داخل الحلقة.\n\nنافذة السياق (بنفس الصفحة):\n• مليون توكن (الافتراضي): Claude يتذكر كل المحادثة، ويلخّصها بس لما تقرب تمتلي.\n• موفّر: يلخّص عند 140 ألف. أوفر لحدود حسابك، والشغل نفسه محفوظ بالملفات.\n\nحتى توفر: خفّف مستوى التفكير أو استخدم Sonnet للتعديلات البسيطة من شريط الكتابة، وعدّل بالتايملاين بنفسك بدل ما تطلب من Claude الأشياء الصغيرة.' },
   { id: 'edit', title: 'المونتاج والأدوات', body: 'التايملاين مثل بريمير: مسارات فيديو وصوت، أدوات (تحديد، قص C، تموّج، دحرجة، سرعة، انزلاق، قلم، يد، زوم)، In/Out، علامات، مجموعات، ونسخ ولصق الخصائص.\n\n• Ctrl+Z تراجع، وسجل التراجع بتبويب «السجل».\n• جودة المعاينة (كاملة، نص، ربع) بشريط الشاشة، ووضع توفير الطاقة بالإعدادات.' },
   { id: 'advanced', title: 'التعديل المتقدم للعناصر', body: 'دبل كلك على لقطة (أو زر «تعديل متقدم») حتى تعدّل العناصر داخلها: الشخصيات، والوسوم، والنصوص.\nحرّك، وكبّر، ودوّر، وضيف كيفريمات وحركات دخول وخروج ومؤثرات، أو ضيف عناصر جديدة. كله بدون ما ينكتب كود.' },

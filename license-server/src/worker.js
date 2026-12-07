@@ -58,6 +58,7 @@ export default {
       if (p === '/api/info' && req.method === 'GET') return json(await publicInfo(env));
       if (p === '/api/activate' && req.method === 'POST') return json(await activate(req, env, true));
       if (p === '/api/check' && req.method === 'POST') return json(await activate(req, env, false));
+      if (p === '/api/usage' && req.method === 'POST') return json(await liveUsage(req, env));
       if (p === '/api/deactivate' && req.method === 'POST') return json(await deactivate(req, env));
       if (p === '/api/report' && req.method === 'POST') return json(await report(req, env));
       if (p === '/api/audio' && req.method === 'GET') return await audioSearch(req, env, url);
@@ -256,12 +257,27 @@ async function recordUsage(env, code, device, version, u, share) {
   } catch {}
   for (const [k, v] of Object.entries(add.features || {})) if (/^[a-z0-9_:-]{1,30}$/i.test(k)) feats[k] = (feats[k] || 0) + n(v);
   await env.DB.prepare(
-    `INSERT INTO usage_daily (day, device, code, version, tin, tout, cr, cw, cost, msgs, features, pings) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    `INSERT INTO usage_daily (day, device, code, version, tin, tout, cr, cw, cost, msgs, features, pings, last_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
      ON CONFLICT(day, device) DO UPDATE SET code = excluded.code, version = excluded.version, tin = tin + excluded.tin, tout = tout + excluded.tout,
-     cr = cr + excluded.cr, cw = cw + excluded.cw, cost = cost + excluded.cost, msgs = msgs + excluded.msgs, features = excluded.features, pings = pings + 1`,
+     cr = cr + excluded.cr, cw = cw + excluded.cw, cost = cost + excluded.cost, msgs = msgs + excluded.msgs, features = excluded.features, pings = pings + 1,
+     last_at = CASE WHEN excluded.msgs > 0 OR excluded.tout > 0 THEN excluded.last_at ELSE last_at END`,
   )
-    .bind(day, device, code, version, n(add.tin), n(add.tout), n(add.cr), n(add.cw), Math.max(0, Math.min(1e6, +add.cost || 0)), n(add.msgs), JSON.stringify(feats))
+    .bind(day, device, code, version, n(add.tin), n(add.tout), n(add.cr), n(add.cw), Math.max(0, Math.min(1e6, +add.cost || 0)), n(add.msgs), JSON.stringify(feats), n(add.msgs) || n(add.tout) ? Date.now() : 0)
     .run();
+}
+
+// ---------- الاستهلاك المباشر (1.2) ----------
+// البرنامج يرسل استهلاك Claude بعد كل دور (بأقصى حد مرة بالدقيقة)، بدون انتظار التحقق الدوري
+async function liveUsage(req, env) {
+  const b = await body(req);
+  const code = normCode(b.code);
+  const device = String(b.device || '');
+  if (!code || !/^[a-f0-9]{16,64}$/.test(device)) throw new HttpError(400, 'bad_request');
+  const dev = await env.DB.prepare('SELECT d.device FROM devices d JOIN codes c ON c.code = d.code WHERE d.code = ? AND d.device = ? AND c.status != ?').bind(code, device, 'revoked').first();
+  if (!dev) throw new HttpError(403, 'unknown_device');
+  if (b.stats === false || !b.usage || typeof b.usage !== 'object') return { ok: true, skipped: true };
+  await recordUsage(env, code, device, clip(b.version, 20), b.usage, true);
+  return { ok: true };
 }
 
 // ---------- الإحالة ----------
@@ -698,6 +714,17 @@ async function admin(req, env, route, url) {
   }
 
   // ---------- إحصائيات الاستخدام ----------
+  if (route === 'live' && req.method === 'GET') {
+    const today = dayKey(now);
+    const rows = await qa(
+      `SELECT u.code AS code, c.note AS note, c.tier AS tier, u.version AS version, u.tin + u.tout + u.cr + u.cw AS tokens, u.tout AS output, u.cost AS cost, u.msgs AS msgs, u.last_at AS last_at
+       FROM usage_daily u LEFT JOIN codes c ON c.code = u.code WHERE u.day = ? AND u.last_at > 0 ORDER BY u.last_at DESC LIMIT 60`,
+      today,
+    );
+    const active = rows.filter((r) => now - r.last_at < 5 * 60e3).length;
+    const tokens = rows.reduce((s, r) => s + (r.tokens || 0), 0);
+    return { now, active, tokens, rows };
+  }
   if (route === 'insights' && req.method === 'GET') {
     const d30 = dayKey(now - 29 * DAY);
     const d7 = dayKey(now - 6 * DAY);

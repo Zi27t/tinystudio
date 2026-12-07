@@ -166,6 +166,8 @@ function ccAdd(e) {
       ccError(feed, e);
       break;
     default:
+      // 1.2: بطاقات الموافقة وسطور النظام (chat2.js)
+      if (typeof ccExtra === 'function' && ccExtra(e, feed)) break;
       return;
   }
   if (near || e.type === 'user') feed.scrollTop = feed.scrollHeight;

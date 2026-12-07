@@ -73,6 +73,9 @@ function defaultSettings() {
     ui: 'classic',
     // نافذة سياق Claude: 1m (التلخيص بس لما تمتلي) | saver (يلخّص عند 140 ألف)
     ctxMode: '1m',
+    // «اسألني قبل» الأوامر الحساسة، والأنواع الي وافق عليها دائماً
+    askBefore: false,
+    alwaysAllow: [],
     // تقارير الأخطاء لصاحب البرنامج: ask (اسألني) | always | never
     reportErrors: 'ask',
     // إحصائيات الاستخدام (التوكنز والميزات) لصاحب البرنامج، ويه التحقق الدوري
@@ -202,6 +205,7 @@ function watchFile(dir, names, cb) {
 
 function closeEpisode() {
   if (!current) return;
+  for (const id of [...PERM.keys()]) answerPermission(id, 'deny');
   (current.watchers || []).forEach((w) => {
     try {
       w && w.close();
@@ -216,7 +220,9 @@ function closeEpisode() {
 }
 
 function makeSession(opts) {
-  const s = new ClaudeSession({
+  // للتجربة بنسخة التطوير: TS_FAKE_CLAUDE=chat|perm يخلي جلسة الواجهة وهمية (بدون توكنز)
+  const Cls = !app.isPackaged && /^(chat|perm)$/.test(process.env.TS_FAKE_CLAUDE || '') ? require('./lib/fake-claude').FakeSession : ClaudeSession;
+  const s = new Cls({
     getSettings: runtimeSettings,
     engineRoot: settings.projectsRoot,
     channel: profile,
@@ -224,6 +230,7 @@ function makeSession(opts) {
       if (e.type === 'slug') return bindSlug(e.slug);
       if (e.type === 'result' && e.turnUsage) {
         addUsage({ ...e.turnUsage, msgs: 1 });
+        license.flushUsageSoon();
         setTimeout(() => claudeLimits(true).catch(() => {}), 1500);
       }
       if (!e.transient) appendLog(e);
@@ -233,10 +240,144 @@ function makeSession(opts) {
     onState: (st) => {
       send('claude:state', st);
       apObserveState(s, st);
+      if (st === 'waiting') setTimeout(() => flushMsgQueue(s), 60);
     },
+    canUseTool: (tool, input, o) => askPermission(s, tool, input, o),
     ...opts,
   });
   return s;
+}
+
+// ---------- طابور الرسائل (1.2): Claude شغال، الرسائل تنتظر دورها ----------
+let msgSeq = 0;
+function queueOf() {
+  if (!current) return [];
+  return (current.msgQueue = current.msgQueue || []);
+}
+function pushQueue() {
+  send('claude:queue', queueOf().map(({ id, display, kind }) => ({ id, display, kind })));
+}
+function deliver(m) {
+  const entry = { type: 'user', kind: m.kind || '', display: m.display || m.text };
+  appendLog(entry);
+  send('claude:event', entry);
+  return current.session.send(m.text);
+}
+function flushMsgQueue(session) {
+  if (!current || current.session !== session) return;
+  const q = queueOf();
+  if (!q.length || session.state === 'running' || session.state === 'paused') return;
+  const m = q.shift();
+  pushQueue();
+  deliver(m);
+}
+
+// ---------- ميزانية التوكنز لكل حلقة (اختيارية) ----------
+function budgetOf(session) {
+  let limit = 0;
+  try {
+    limit = +JSON.parse(fs.readFileSync(path.join(session.metaDir, 'budget.json'), 'utf8')).limit || 0;
+  } catch {}
+  const u = (session.meta && session.meta.usage) || {};
+  return { limit, spent: (u.input || 0) + (u.output || 0) + (u.cacheRead || 0) + (u.cacheWrite || 0) };
+}
+
+// ---------- «اسألني قبل» (1.2): الأوامر الحساسة تنتظر موافقة المستخدم ----------
+const PERM = new Map();
+let permSeq = 0;
+function sensitiveKind(tool, input) {
+  if (tool !== 'Bash' && tool !== 'PowerShell') return null;
+  const c = String((input && input.command) || '');
+  if (/(^|[\s;&|(])(rm|rmdir|del|erase|rd|unlink|shred|Remove-Item|ri)(\s|$)|shutil\.rmtree|os\.remove|fs\.rm/i.test(c)) return 'delete';
+  if (/\bgit\s+(push|reset|clean|rebase|restore|checkout\s+--)/i.test(c)) return 'git';
+  if (/\b(npm|pnpm|yarn)\s+(i|install|add|uninstall|remove)\b|\bpip3?\s+(install|uninstall)\b|\b(winget|choco)\b/i.test(c)) return 'install';
+  if (/\b(shutdown|format|reg\s+delete|taskkill|Stop-Process|Set-ExecutionPolicy)\b/i.test(c)) return 'system';
+  if (/\b(curl|wget|Invoke-WebRequest|iwr|Invoke-RestMethod|irm)\b/i.test(c)) return 'network';
+  if (input.run_in_background || (+input.timeout || 0) > 300000 || /remotion-cli\.js[^\n]*\srender\s|render\.mjs/i.test(c)) return 'long';
+  return null;
+}
+function askPermission(session, tool, input, { signal } = {}) {
+  const kind = sensitiveKind(tool, input);
+  if (!kind || (settings.alwaysAllow || []).includes(kind) || !current || current.session !== session) return Promise.resolve({ behavior: 'allow', updatedInput: input });
+  const id = ++permSeq;
+  send('claude:event', { type: 'permission', id, kind, tool, detail: String(input.command || '').slice(0, 1200), transient: true });
+  if (win && !win.isFocused()) notify('Claude ينتظر موافقتك', `أمر ${PERM_KIND[kind] || ''} بحلقة «${current.title || ''}»`);
+  return new Promise((resolve) => {
+    PERM.set(id, { resolve, input, kind });
+    if (signal)
+      signal.addEventListener('abort', () => {
+        if (!PERM.delete(id)) return;
+        send('claude:event', { type: 'permissionDone', id, aborted: true, transient: true });
+        resolve({ behavior: 'deny', message: 'انلغى' });
+      });
+  });
+}
+const PERM_KIND = { delete: 'حذف ملفات', git: 'Git', install: 'تثبيت برامج', system: 'نظام', network: 'إنترنت', long: 'طويل' };
+function answerPermission(id, decision) {
+  const p = PERM.get(id);
+  if (!p) return false;
+  PERM.delete(id);
+  if (decision === 'always') (settings.alwaysAllow = [...new Set([...(settings.alwaysAllow || []), p.kind])]), saveSettings();
+  const allow = decision !== 'deny';
+  const done = { type: 'permissionDone', id, kind: p.kind, allow, always: decision === 'always', detail: String(p.input.command || '').slice(0, 300) };
+  appendLog(done);
+  send('claude:event', done);
+  p.resolve(allow ? { behavior: 'allow', updatedInput: p.input } : { behavior: 'deny', message: 'المستخدم رفض هذا الأمر. لا تعيده بنفس الشكل؛ إذا تحتاجه اشرحله ليش واسأله.' });
+  return true;
+}
+
+// ---------- ملاحظة بالصوت (1.2): عامل Python يبقى شغال حتى الموديل يتحمّل مرة وحدة ----------
+let dict = null;
+let dictSeq = 0;
+async function dictateWorker() {
+  if (dict && dict.p.exitCode === null && !dict.p.killed) return dict;
+  const py = await envsetup.pythonCmd();
+  if (!py) throw new Error('python');
+  const p = require('child_process').spawn(py.cmd, [...py.pre, extFile('dictate.py')], { env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }, windowsHide: true });
+  const w = { p, waits: new Map(), buf: '', err: '' };
+  p.stdout.on('data', (b) => {
+    w.buf += b.toString();
+    const lines = w.buf.split(/\r?\n/);
+    w.buf = lines.pop();
+    for (const l of lines) {
+      let j;
+      try {
+        j = JSON.parse(l);
+      } catch {
+        continue;
+      }
+      const wt = j.id != null && w.waits.get(j.id);
+      if (!wt) continue;
+      if (j.msg) send('dictate:msg', j.msg);
+      if (j.done) w.waits.delete(j.id), wt.resolve({ text: j.text || '', device: j.device });
+      if (j.error) w.waits.delete(j.id), wt.reject(new Error(j.error));
+    }
+  });
+  p.stderr.on('data', (b) => (w.err = (w.err + b.toString()).slice(-2000)));
+  p.on('exit', () => {
+    for (const wt of w.waits.values()) wt.reject(new Error(/faster_whisper|No module/i.test(w.err) ? 'whisper' : 'stopped'));
+    if (dict === w) dict = null;
+  });
+  dict = w;
+  return w;
+}
+async function dictate(file) {
+  const w = await dictateWorker();
+  clearTimeout(w.idle);
+  const id = ++dictSeq;
+  try {
+    return await new Promise((resolve, reject) => {
+      w.waits.set(id, { resolve, reject });
+      w.p.stdin.write(JSON.stringify(file ? { id, src: file } : { id, warm: true }) + '\n');
+    });
+  } finally {
+    // 10 دقايق بدون استخدام: نطفي العامل حتى ما ياخذ ذاكرة
+    w.idle = setTimeout(() => {
+      try {
+        w.p.kill();
+      } catch {}
+    }, 10 * 60e3);
+  }
 }
 
 // ---------- طابور الإنتاج: Claude يبني كذا حلقة ورا بعض (بالليل) ----------
@@ -318,7 +459,7 @@ function apStart(job) {
       channelSkills: syncChannelSkills(dir),
       fonts: projectFonts(dir).map((f) => f.family),
       onEvent: (e) => {
-        if (e.type === 'result' && e.turnUsage) addUsage({ ...e.turnUsage, msgs: 1 });
+        if (e.type === 'result' && e.turnUsage) addUsage({ ...e.turnUsage, msgs: 1 }), license.flushUsageSoon();
         const ui = current && current.session === session;
         if (ui) !e.transient && appendLog(e), send('claude:event', e);
         else if (!e.transient) apLog(job, e);
@@ -327,6 +468,7 @@ function apStart(job) {
       onState: (st) => {
         if (current && current.session === session) send('claude:state', st);
         apObserveState(session, st);
+        if (st === 'waiting') setTimeout(() => flushMsgQueue(session), 60);
       },
     });
   }
@@ -354,6 +496,8 @@ function apObserve(session, e) {
   }
   if (e.type !== 'result') return;
   apProgress(job);
+  const bud = budgetOf(session);
+  if (bud.limit && bud.spent >= bud.limit) return apFinish(job, 'failed', 'وصلت ميزانية التوكنز مال الحلقة. زيدها من شريط Claude وأعد الحلقة.');
   if (job.total > 0 && job.done >= job.total) return apFinish(job, 'done');
   const progressed = job.total > (job.lastTotal || 0) || job.done > (job.lastDone || 0);
   job.lastTotal = job.total;
@@ -977,13 +1121,114 @@ function registerIpc() {
     return true;
   });
 
-  ipcMain.handle('claude:send', async (_e, { text, kind, display }) => {
+  ipcMain.handle('claude:send', async (_e, { text, kind, display, force }) => {
     if (!current) return false;
-    const entry = { type: 'user', kind: kind || '', display: display || text };
+    // ميزانية الحلقة (اختيارية)
+    const b = budgetOf(current.session);
+    if (b.limit && b.spent >= b.limit && !force) return { over: true, ...b };
+    // Claude شغال: الرسالة تنتظر دورها (تتعدل أو تنحذف قبل ما توصله)
+    if (current.session.state === 'running') {
+      queueOf().push({ id: ++msgSeq, text, kind: kind || '', display: display || text });
+      pushQueue();
+      return { queued: true };
+    }
+    await deliver({ text, kind, display });
+    return true;
+  });
+  ipcMain.handle('claude:queue', (_e, { action, id, text }) => {
+    const q = queueOf();
+    const i = q.findIndex((m) => m.id === id);
+    if (i >= 0 && action === 'remove') q.splice(i, 1);
+    if (i >= 0 && action === 'edit') q[i].text = q[i].display = String(text || '').slice(0, 20000);
+    // «أرسلها هسه»: توصل Claude وهو شغال (ياخذها بنص الدور)
+    if (i >= 0 && action === 'now') deliver(q.splice(i, 1)[0]);
+    pushQueue();
+    return queueOf().map(({ id: qid, display, kind }) => ({ id: qid, display, kind }));
+  });
+  ipcMain.handle('claude:permit', (_e, { id, decision }) => answerPermission(id, decision));
+  ipcMain.handle('claude:askBefore', (_e, on) => {
+    settings.askBefore = !!on;
+    saveSettings();
+    if (current && current.session && current.session.restart) current.session.restart();
+    return settings.askBefore;
+  });
+  ipcMain.handle('claude:budget', (_e, { limit } = {}) => {
+    if (!current) return null;
+    if (limit !== undefined) {
+      const f = path.join(current.session.metaDir, 'budget.json');
+      const n = Math.max(0, Math.round(+limit || 0));
+      try {
+        fs.mkdirSync(current.session.metaDir, { recursive: true });
+        fs.writeFileSync(f, JSON.stringify({ limit: n }));
+      } catch {}
+    }
+    return budgetOf(current.session);
+  });
+  ipcMain.handle('claude:reset', () => {
+    if (!current || !current.session.reset) return false;
+    current.session.reset();
+    const entry = { type: 'sys', text: 'بدت جلسة جديدة: Claude ما يتذكر المحادثة السابقة، بس الشغل نفسه محفوظ بالملفات.' };
     appendLog(entry);
     send('claude:event', entry);
-    await current.session.send(text);
     return true;
+  });
+  // البحث بكل سجل الحلقة (مو بس الي معروض)
+  ipcMain.handle('claude:search', (_e, q) => {
+    if (!current) return { total: 0, hits: [] };
+    const needle = String(q || '').trim().toLowerCase();
+    if (needle.length < 2) return { total: 0, hits: [] };
+    const hits = [];
+    let total = 0;
+    for (const e of readLog(current.logFile, 100000)) {
+      const txt = [e.display, e.text, e.label, e.detail].filter(Boolean).join(' ');
+      const k = txt.toLowerCase().indexOf(needle);
+      if (k < 0) continue;
+      total++;
+      if (hits.length < 80) hits.push({ t: e.t, type: e.type, text: txt.slice(Math.max(0, k - 50), k + 120) });
+    }
+    return { total, hits: hits.reverse() };
+  });
+  // الملفات واللقطات لـ @
+  ipcMain.handle('episode:files', () => {
+    if (!current) return { files: [], shots: [] };
+    const root = current.mode === 'studio' ? path.join(profile.filmsDir, current.id) : current.dir;
+    const files = [];
+    const walk = (d, depth) => {
+      if (depth > 4 || files.length >= 400) return;
+      let list = [];
+      try {
+        list = fs.readdirSync(d, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const ent of list) {
+        if (/^(node_modules|out|\.git|\.tinystudio|renders|cache)$/i.test(ent.name) || ent.name.startsWith('.')) continue;
+        const p = path.join(d, ent.name);
+        if (ent.isDirectory()) walk(p, depth + 1);
+        else if (/\.(tsx?|jsx?|json|md|txt|py|css|srt|vtt)$/i.test(ent.name)) files.push(path.relative(root, p).split(path.sep).join('/'));
+      }
+    };
+    walk(root, 0);
+    const m = current.mode === 'standalone' ? projects.readManifest(current.dir) || {} : {};
+    const shots = (m.shots || []).map((s) => ({ id: String(s.id || ''), title: String(s.title || s.label || s.description || '').slice(0, 80) })).filter((s) => s.id);
+    return { files, shots };
+  });
+  // أول ما يبدي التسجيل: نحمّل الموديل بالخلفية
+  ipcMain.handle('dictate:warm', () => dictate(null).then(() => true).catch(() => false));
+  // ملاحظة بالصوت: faster-whisper على الجهاز
+  ipcMain.handle('dictate:run', async (_e, data) => {
+    const buf = Buffer.from(data || []);
+    if (buf.length < 800) throw new Error('short');
+    if (buf.length > 40e6) throw new Error('long');
+    const f = path.join(os.tmpdir(), `ts-dictate-${process.pid}-${Date.now()}.webm`);
+    fs.writeFileSync(f, buf);
+    try {
+      const r = await dictate(f);
+      track('voice');
+      return r;
+    } finally {
+      fs.rm(f, { force: true }, () => {});
+    }
   });
   ipcMain.handle('claude:interrupt', () => current && current.session.interrupt());
   // الموديل والتفكير من شريط الكتابة: ينحفظ، والموديل يتبدل بالجلسة الشغالة فوراً
@@ -991,6 +1236,8 @@ function registerIpc() {
     if (model) settings.model = String(model);
     if (effort) settings.effort = String(effort);
     saveSettings();
+    // مستوى التفكير ينطبق من الرسالة الجاية (بنفس المحادثة)
+    if (effort && current && current.session && current.session.restart) current.session.restart();
     if (model && current && current.session && current.session.setModel) await current.session.setModel(settings.model);
     return { model: settings.model, effort: settings.effort };
   });
@@ -1643,6 +1890,11 @@ app.whenReady().then(() => {
   updater.init(send, () => settings);
 });
 app.on('before-quit', () => {
+  if (dict) {
+    try {
+      dict.p.kill();
+    } catch {}
+  }
   if (AP.running) apStop();
   try {
     fs.rmSync(lockFile(), { force: true });

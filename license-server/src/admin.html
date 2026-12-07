@@ -195,6 +195,8 @@ td.code { font-weight: 700; font-size: 13.5px; }
   .chart { gap: 4px; }
   .bar b { display: none; }
 }
+.live-dot { display: inline-block; animation: livePulse 1.6s ease-in-out infinite; }
+@keyframes livePulse { 50% { opacity: 0.35; } }
 </style>
 </head>
 <body>
@@ -334,6 +336,10 @@ td.code { font-weight: 700; font-size: 13.5px; }
     <!-- الإحصائيات -->
     <section id="v-insights" class="hidden">
       <div class="stats" id="ins-stats" style="grid-template-columns:repeat(4,1fr)"></div>
+      <div class="card">
+        <div class="card-h"><h2><i class="dot green live-dot"></i> استهلاك التوكنز مباشرة</h2><div class="sp"></div><span class="muted small" id="live-sum"></span></div>
+        <div class="card-b" style="padding:0"><table><thead><tr><th>الزبون</th><th>الكود</th><th>توكنز اليوم</th><th>الإخراج</th><th>الرسائل</th><th>الكلفة التقريبية</th><th>آخر نشاط</th></tr></thead><tbody id="live-rows"></tbody></table><div class="empty hidden" id="no-live">محد استخدم Claude اليوم بعد. الأرقام توصل بعد كل رد لـ Claude (بأقصى حد كل دقيقة) من نسخة 1.2.</div></div>
+      </div>
       <div class="card">
         <div class="card-h"><h2>المستخدمين كل يوم</h2><div class="sp"></div><span class="muted small">آخر 30 يوم · جهاز فتح البرنامج</span></div>
         <div class="card-b"><div class="chart" id="dau-chart"></div></div>
@@ -670,6 +676,8 @@ function show(v) {
   $$('#nav button').forEach((x) => x.classList.toggle('on', x.dataset.v === v));
   ['codes', 'sales', 'insights', 'reports', 'log', 'settings'].forEach((k) => $('#v-' + k).classList.toggle('hidden', k !== v));
   if (v === 'insights') loadInsights();
+  clearInterval(window.__liveT);
+  if (v === 'insights') (window.__liveT = setInterval(() => !document.hidden && loadLive(), 15000));
   if (v === 'codes') refresh();
   if (v === 'sales') loadSales();
   if (v === 'reports') loadReports(true);
@@ -1017,7 +1025,25 @@ $('#sales-rows').addEventListener('click', async (e) => {
 
 // ---------- الإحصائيات ----------
 const fmtN = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n || 0)));
+// الاستهلاك المباشر: يتحدث كل 15 ثانية وأنت بالتبويب
+async function loadLive() {
+  let r;
+  try {
+    r = await api('live');
+  } catch (e) {
+    return;
+  }
+  $('#no-live').classList.toggle('hidden', r.rows.length > 0);
+  $('#live-sum').textContent = r.rows.length ? `${r.active} شغالين هسه · ${fmtN(r.tokens)} توكن اليوم` : '';
+  $('#live-rows').innerHTML = r.rows
+    .map((x) => {
+      const on = r.now - x.last_at < 5 * 60e3;
+      return `<tr class="click" data-code="${x.code || ''}"><td><div class="note">${on ? '<i class="dot green live-dot"></i> ' : ''}${esc(x.note) || '—'}</div></td><td class="mono small">${x.code || ''}</td><td class="num"><b>${fmtN(x.tokens)}</b></td><td class="num">${fmtN(x.output)}</td><td class="num">${x.msgs}</td><td class="num">${'$' + (+x.cost || 0).toFixed(2)}</td><td class="muted small">${on ? 'هسه' : ago(x.last_at)}</td></tr>`;
+    })
+    .join('');
+}
 async function loadInsights() {
+  loadLive();
   let r, rf;
   try {
     [r, rf] = await Promise.all([api('insights'), api('referrals')]);
@@ -1044,6 +1070,10 @@ async function loadInsights() {
   $('#ref-top').innerHTML = rf.top.length ? rf.top.map((x) => `<div class="ev"><span class="note" style="max-width:180px">${esc(x.note) || '—'}</span><span class="mono small muted">${esc(x.ref || '')}</span><span><b>${x.n}</b> دعوة · ${daysAr(x.days || 0)}</span></div>`).join('') : '<div class="muted small">محد دعا أحد بعد.</div>';
   $('#ref-list').innerHTML = rf.list.length ? rf.list.slice(0, 15).map((x) => `<div class="ev"><span>${esc(x.referrer_note) || x.referrer} ← ${esc(x.friend_note) || x.friend}</span><span class="muted small">+${x.days_referrer} / +${x.days_friend}</span><span class="muted">${dateTime(x.at)}</span></div>`).join('') : '<div class="muted small">ماكو إحالات بعد.</div>';
 }
+$('#live-rows').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr');
+  if (tr && tr.dataset.code) openCode(tr.dataset.code);
+});
 $('#top-rows').addEventListener('click', (e) => {
   const tr = e.target.closest('tr');
   if (tr) openCode(tr.dataset.code);

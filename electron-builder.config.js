@@ -22,7 +22,7 @@ module.exports = {
   // كود البرنامج كله يبقى داخل app.asar (محمي بفحص السلامة تحت). المفكوك بس: قالب Remotion الي ينسخ، وملف claude.exe
   asarUnpack: ['template/**', 'node_modules/@anthropic-ai/claude-agent-sdk-win32-x64/**'],
   // نسخة من الملفات الي تشغّلها برامج ثانية (node للتصدير وpython للترجمة) برّه app.asar
-  extraResources: [{ from: 'lib', to: 'ext', filter: ['render-edit.mjs', 'tag-loader.cjs', 'tagger.js', 'tsjsx-body.js', 'captions.py'] }],
+  extraResources: [{ from: 'lib', to: 'ext', filter: ['render-edit.mjs', 'tag-loader.cjs', 'tagger.js', 'tsjsx-body.js', 'captions.py', 'dictate.py'] }],
   // حماية من التعديل: يرفض يشتغل إذا app.asar تغيّر، ويمنع حقن كود بـ NODE_OPTIONS أو --inspect
   electronFuses: {
     runAsNode: true, // يحتاجه التصدير إذا ماكو node بالجهاز

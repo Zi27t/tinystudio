@@ -196,6 +196,26 @@ function payload(code) {
 }
 const usageSent = (p) => usageHook && p.usage && usageHook.sent(p.usage);
 
+// 1.2: الاستهلاك يوصل للوحة بعد كل دور لـ Claude، بأقصى حد مرة بالدقيقة، وبالخلفية (ما يأخر شي)
+let flushAt = 0;
+let flushTimer = null;
+function flushUsageSoon() {
+  if (!saved || !saved.code || !usageHook || flushTimer) return;
+  flushTimer = setTimeout(flushUsage, Math.max(3000, 60e3 - (Date.now() - flushAt)));
+}
+async function flushUsage() {
+  flushTimer = null;
+  const u = usageHook.get();
+  if (!u.share || !saved || !saved.code) return;
+  const usage = u.usage;
+  if (!(usage.msgs || usage.tout || usage.tin)) return;
+  flushAt = Date.now();
+  try {
+    await request('POST', '/api/usage', { code: saved.code, device: machineId(), version: app.getVersion(), stats: true, usage });
+    usageHook.sent(usage);
+  } catch {}
+}
+
 // تفعيل كود (أول مرة، أو من جديد بعد ما صاحب البرنامج يمدده أو يرجّعه)
 async function activate(code, ref) {
   try {
@@ -291,4 +311,4 @@ function init(cb) {
 }
 
 const server = () => String(cfg.server || '').replace(/\/$/, '');
-module.exports = { server, setUsageHook, report, init, ok, has, status, activate, check, deactivate, info: () => getInfo(), enforced: () => ENFORCED, verCmp };
+module.exports = { flushUsageSoon, server, setUsageHook, report, init, ok, has, status, activate, check, deactivate, info: () => getInfo(), enforced: () => ENFORCED, verCmp };

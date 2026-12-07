@@ -561,6 +561,7 @@ async function sendNote() {
     kind = `ملاحظة على المقطع ${fmtTC(t.from, P.fps)} – ${fmtTC(t.to, P.fps)}`;
     text = `${kind}${ids.length ? ` (اللقطات: ${ids.join('، ')})` : ''}:\n${note}`;
   }
+  if (typeof expandMentions === 'function') text = expandMentions(text);
   if (E.edl) text += `\n\n[سياق من TinyStudio]\n${selectionContext()}`;
   if (await sendToClaude(text, kind, note)) $('#note').value = '';
 }
