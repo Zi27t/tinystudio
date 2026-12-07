@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>TinyStudio · استوديو فيديو يبنيه Claude معك | واضح برو</title>
+  <meta name="description" content="TinyStudio برنامج ويندوز عربي لصناعة حلقات الفيديو: Claude يخطط اللقطات ويبنيها، وأنت تعدّل بمونتاج احترافي وتصدّر ليوتيوب والشورتس. من واضح برو." />
+  <meta name="theme-color" content="#F6F4EF" />
+  <link rel="icon" href="/assets/img/icon-64.png" />
+  <link rel="apple-touch-icon" href="/assets/img/icon-256.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="واضح برو" />
+  <meta property="og:title" content="TinyStudio · استوديو فيديو يبنيه Claude معك" />
+  <meta property="og:description" content="من النص والتعليق الصوتي إلى حلقة فيديو كاملة. برنامج ويندوز عربي من واضح برو." />
+  <meta property="og:image" content="https://wadih.pro/assets/img/og.jpg" />
+  <meta property="og:url" content="https://wadih.pro/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preload" href="/assets/fonts/plex-arabic-600.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/assets/fonts/plex-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/assets/css/site.css?v=336fc934c8" />
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"SoftwareApplication","name":"TinyStudio","operatingSystem":"Windows 10, Windows 11","applicationCategory":"MultimediaApplication","inLanguage":"ar","publisher":{"@type":"Organization","name":"واضح برو","alternateName":"Wadih Pro","url":"https://wadih.pro","founder":{"@type":"Person","name":"الحمزة"}},"downloadUrl":"https://wadih.pro/download"}
+  </script>
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+
+  <!-- الشريط العائم -->
+  <header class="nav-wrap">
+    <nav class="nav" aria-label="القائمة الرئيسية">
+      <a class="brand" href="/" aria-label="TinyStudio">
+        <img src="/assets/img/icon-64.png" alt="" width="28" height="28" />
+        <span class="brand-name">TinyStudio</span>
+      </a>
+      <div class="nav-links">
+        <a href="#product">الواجهة</a>
+        <a href="#features">المزايا</a>
+        <a href="#how">طريقة العمل</a>
+        <a href="#faq">الأسئلة</a>
+      </div>
+      <a class="btn btn-ink btn-sm nav-cta" href="/download" data-download>
+        <span>تحميل</span>
+        <span class="btn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14" /></svg></span>
+      </a>
+      <button class="burger" type="button" aria-label="فتح القائمة" aria-expanded="false"><i></i><i></i></button>
+    </nav>
+  </header>
+  <div class="menu" aria-hidden="true">
+    <a href="#product">الواجهة</a>
+    <a href="#features">المزايا</a>
+    <a href="#how">طريقة العمل</a>
+    <a href="#faq">الأسئلة</a>
+    <a href="/download" data-download class="menu-dl">تحميل لويندوز</a>
+  </div>
+
+  <main>
+    <!-- البداية -->
+    <section class="hero">
+      <div class="hero-copy">
+        <span class="eyebrow reveal"><i class="dot"></i>جديد · <span data-version>الإصدار 1.2</span></span>
+        <h1 class="reveal">استوديو فيديو كامل،<br /><span class="soft">يبنيه Claude معك.</span></h1>
+        <p class="lead reveal">اكتب النص وارفع التعليق الصوتي، وClaude يخطط اللقطات ويبنيها بالكود بهوية قناتك. ثم تراجع وتعدّل بمونتاج احترافي، وتصدّر ليوتيوب والشورتس.</p>
+        <div class="hero-cta reveal">
+          <a class="btn btn-ink btn-lg" href="/download" data-download>
+            <span>تحميل لويندوز</span>
+            <span class="btn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14" /></svg></span>
+          </a>
+          <a class="btn btn-ghost btn-lg" href="#how"><span>كيف يعمل</span></a>
+        </div>
+        <p class="hero-meta reveal"><span data-dl-meta>ويندوز 10 و11 · 64-bit</span> · التحميل مجاني، والتشغيل بكود اشتراك</p>
+        <p class="os-note" hidden>TinyStudio متاح لويندوز فقط حاليًا. افتح هذه الصفحة من حاسبة ويندوز لتحميله.</p>
+      </div>
+      <div class="hero-stage" aria-hidden="true">
+        <canvas id="stage3d"></canvas>
+        <img class="stage-fallback" src="/assets/img/app-studio-1200.webp" alt="" width="1200" height="723" />
+      </div>
+    </section>
+
+    <!-- شريط الثقة -->
+    <section class="proof reveal" aria-label="مزايا أساسية">
+      <div><b>عربي بالكامل</b><span>الواجهة والأوامر والملاحظات</span></div>
+      <div><b>يعمل على جهازك</b><span>حلقاتك وملفاتك تبقى عندك</span></div>
+      <div><b>بحساب Claude الخاص بك</b><span>اشتراك Claude أو مفتاح API</span></div>
+      <div><b>تحديثات تلقائية</b><span>كل جديد يصلك من داخل البرنامج</span></div>
+    </section>
+
+    <!-- الواجهة -->
+    <section class="product" id="product">
+      <div class="sec-head">
+        <span class="eyebrow reveal"><i class="dot"></i>الواجهة</span>
+        <h2 class="reveal">الحلقة كلها في نافذة واحدة.</h2>
+        <p class="reveal">معاينة حيّة، وتايملاين بأدوات المحترفين، وشريط Claude يريك ما يفكر به وخطة عمله وكل ملف يعدّله، لحظة بلحظة.</p>
+      </div>
+      <div class="tilt-wrap">
+        <figure class="bezel tilt">
+          <div class="core shot">
+            <picture>
+              <source srcset="/assets/img/app-studio-1200.webp 1200w, /assets/img/app-studio-2400.webp 2400w" sizes="(max-width: 900px) 100vw, 1200px" type="image/webp" />
+              <img src="/assets/img/app-studio-1200.jpg" alt="واجهة TinyStudio: معاينة اللقطة، وشريط Claude بخطة العمل والأدوات، وتايملاين المونتاج" width="1200" height="723" loading="lazy" decoding="async" />
+            </picture>
+          </div>
+        </figure>
+        <ul class="callouts" aria-hidden="true">
+          <li class="c1"><i></i>Claude يفكر ويخطط أمامك</li>
+          <li class="c2"><i></i>معاينة فورية لكل تعديل</li>
+          <li class="c3"><i></i>تايملاين بمسارات وأدوات احترافية</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- المزايا -->
+    <section class="features" id="features">
+      <div class="sec-head">
+        <span class="eyebrow reveal"><i class="dot"></i>المزايا</span>
+        <h2 class="reveal">كل ما تحتاجه لتدير قناة كاملة.</h2>
+      </div>
+      <div class="bento">
+        <article class="bezel b-wide reveal">
+          <div class="core">
+            <div class="f-ic"><svg viewBox="0 0 24 24"><path d="M12 3.5 13.6 9 19 10.6 13.6 12.2 12 17.7 10.4 12.2 5 10.6 10.4 9Z" /><path d="M18.5 15.5 19.2 17.8 21.5 18.5 19.2 19.2 18.5 21.5 17.8 19.2 15.5 18.5 17.8 17.8Z" /></svg></div>
+            <h3>Claude يبني اللقطات</h3>
+            <p>يقرأ النص وتعليمات قناتك، ويكتب خطة اللقطات، ثم يبنيها واحدة تلو الأخرى بالكود. تكتب ملاحظتك بالعربي، أو تقولها بصوتك، فيعدّل.</p>
+            <div class="mini-chat" aria-hidden="true">
+              <div class="mc-user">خلّ المؤرخ يدخل من اليمين، وكبّر الفقاعة قليلًا</div>
+              <div class="mc-think"><span>✻</span> يقرأ كود اللقطة 03 ليعرف الحركة الحالية…</div>
+              <div class="mc-plan">
+                <div class="done"><i></i>قراءة كود اللقطة</div>
+                <div class="done"><i></i>دخول المؤرخ من اليمين</div>
+                <div class="now"><i></i>تكبير فقاعة الكلام</div>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="bezel b-tall reveal">
+          <div class="core">
+            <div class="f-ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M3 15h18M8 15v4M14 15v4" /></svg></div>
+            <h3>مونتاج احترافي</h3>
+            <p>تايملاين بمسارات فيديو وصوت، وأدوات القص والتموّج والسرعة والكيفريمات، واختصارات تعرفها من البرامج الاحترافية.</p>
+            <div class="mini-tl" aria-hidden="true"><i style="--w:34%"></i><i style="--w:22%"></i><i style="--w:28%"></i><b></b></div>
+          </div>
+        </article>
+        <article class="bezel reveal">
+          <div class="core">
+            <div class="f-ic"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M10.5 9.5v5l4-2.5Z" /></svg></div>
+            <h3>صانع الشورتس</h3>
+            <p>يختار أقوى المقاطع من حلقتك ويحوّلها إلى فيديوهات عمودية بترجمة كلمة كلمة.</p>
+          </div>
+        </article>
+        <article class="bezel reveal">
+          <div class="core">
+            <div class="f-ic"><svg viewBox="0 0 24 24"><path d="M4 16.5V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2.5M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5" /></svg></div>
+            <h3>حزمة النشر</h3>
+            <p>عناوين ووصف وتاغات وفصول يوتيوب، وصور مصغّرة من لقطات حلقتك، في نقرة واحدة.</p>
+          </div>
+        </article>
+        <article class="bezel reveal">
+          <div class="core">
+            <div class="f-ic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg></div>
+            <h3>ملاحظة بالصوت</h3>
+            <p>تحدّث، فتُكتب ملاحظتك بالعربي على جهازك نفسه، دون أي تكلفة إضافية.</p>
+          </div>
+        </article>
+        <article class="bezel reveal">
+          <div class="core">
+            <div class="f-ic"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" /></svg></div>
+            <h3>طابور الإنتاج الليلي</h3>
+            <p>ضع عدة حلقات، وClaude يبنيها واحدة تلو الأخرى وأنت نائم، ويصلك تنبيه عند الانتهاء.</p>
+          </div>
+        </article>
+        <article class="bezel b-wide2 reveal">
+          <div class="core split">
+            <div>
+              <div class="f-ic"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /></svg></div>
+              <h3>مكتبة صوتيات مجانية</h3>
+              <p>موسيقى ومؤثرات برخص تسمح بالاستخدام التجاري. تسمعها، وتسحبها إلى التايملاين، وتُضاف حقوق أصحابها تلقائيًا إلى وصف الفيديو.</p>
+            </div>
+            <div class="wave" aria-hidden="true"></div>
+          </div>
+        </article>
+        <article class="bezel reveal">
+          <div class="core">
+            <div class="f-ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3" /><path d="M15 9.5h2.5V12" /></svg></div>
+            <h3>هوية القناة</h3>
+            <p>شعارك ومقدمتك وخاتمتك وألوان قناتك، تُضاف تلقائيًا إلى كل تصدير.</p>
+          </div>
+        </article>
+        <article class="bezel reveal">
+          <div class="core">
+            <div class="f-ic"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></svg></div>
+            <h3>«اسألني قبل»</h3>
+            <p>Claude يطلب إذنك قبل حذف الملفات أو تشغيل الأوامر الحساسة. القرار دائمًا لك.</p>
+          </div>
+        </article>
+        <article class="bezel reveal">
+          <div class="core">
+            <div class="f-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg></div>
+            <h3>سياق مليون توكن</h3>
+            <p>Claude يتذكر محادثة الحلقة كاملة، وترى حدود حسابك واستهلاكك أمامك.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- طريقة العمل -->
+    <section class="how" id="how">
+      <div class="sec-head">
+        <span class="eyebrow reveal"><i class="dot"></i>طريقة العمل</span>
+        <h2 class="reveal">من الفكرة إلى الحلقة، في ثلاث خطوات.</h2>
+      </div>
+      <ol class="steps">
+        <li class="reveal"><span class="num">01</span><h3>اكتب وارفع</h3><p>عنوان الحلقة ونصها، والتعليق الصوتي، وأي صور أو ملفات تريد استخدامها.</p></li>
+        <li class="reveal"><span class="num">02</span><h3>Claude يبني</h3><p>يكتب خطة اللقطات لتراجعها، ثم يبني اللقطات بالترتيب وأنت تشاهد كل خطوة.</p></li>
+        <li class="reveal"><span class="num">03</span><h3>عدّل وصدّر</h3><p>تعدّل بالتايملاين أو بملاحظة لـ Claude، ثم تصدّر بجودة 4K أو شورتس عمودي.</p></li>
+      </ol>
+      <div class="cascade" aria-hidden="true">
+        <figure class="bezel cc-1"><div class="core shot"><img src="/assets/img/app-sounds-1200.webp" alt="" width="1200" height="723" loading="lazy" decoding="async" /></div></figure>
+        <figure class="bezel cc-2"><div class="core shot"><img src="/assets/img/app-export-1200.webp" alt="" width="1200" height="723" loading="lazy" decoding="async" /></div></figure>
+        <figure class="bezel cc-3"><div class="core shot"><img src="/assets/img/app-audio-1200.webp" alt="" width="1200" height="723" loading="lazy" decoding="async" /></div></figure>
+      </div>
+    </section>
+
+    <!-- الأسئلة -->
+    <section class="faq" id="faq">
+      <div class="sec-head">
+        <span class="eyebrow reveal"><i class="dot"></i>الأسئلة الشائعة</span>
+        <h2 class="reveal">قبل أن تبدأ.</h2>
+      </div>
+      <div class="faq-list">
+        <details class="reveal"><summary>ما الذي أحتاجه لتشغيل البرنامج؟<i aria-hidden="true"></i></summary><p>حاسبة بويندوز 10 أو 11 (64-bit)، وحساب Claude: اشتراك Claude أو مفتاح API. البرنامج يجهّز بقية الأدوات التي يحتاجها بنفسه من صفحة «البيئة».</p></details>
+        <details class="reveal"><summary>هل البرنامج مجاني؟<i aria-hidden="true"></i></summary><p>التحميل مجاني، والتشغيل يحتاج كود اشتراك من واضح برو، بباقتين: عادية واحترافية. الكود يُفعَّل على جهازك، وتنقله لجهاز آخر متى شئت.</p></details>
+        <details class="reveal"><summary>هل تُرفع حلقاتي إلى خوادمكم؟<i aria-hidden="true"></i></summary><p>لا. الحلقات والنصوص والملفات تبقى على جهازك. ومحادثاتك مع Claude تذهب مباشرة من جهازك إلى Anthropic عبر حسابك. التفاصيل في <a href="/privacy/">سياسة الخصوصية</a>.</p></details>
+        <details class="reveal"><summary>هل أحتاج خبرة في البرمجة أو المونتاج؟<i aria-hidden="true"></i></summary><p>لا. Claude يكتب كود اللقطات، وأنت تتعامل مع معاينة وتايملاين وملاحظات بالعربي. وفي البرنامج جولة تعريفية ومركز مساعدة كامل.</p></details>
+        <details class="reveal"><summary>هل يدعم الفيديو العمودي والشورتس؟<i aria-hidden="true"></i></summary><p>نعم. تستطيع إنشاء حلقات عمودية مباشرة، أو تحويل حلقتك الطويلة إلى شورتس بترجمة كلمة كلمة، وتصديرها بمقاس 1080×1920.</p></details>
+        <details class="reveal"><summary>كيف تصلني التحديثات؟<i aria-hidden="true"></i></summary><p>تلقائيًا من داخل البرنامج، مع نافذة تشرح الجديد في كل إصدار.</p></details>
+      </div>
+    </section>
+
+    <!-- الختام -->
+    <section class="final">
+      <div class="bezel final-card reveal">
+        <div class="core">
+          <img src="/assets/img/icon-256.png" alt="" width="72" height="72" class="final-icon" />
+          <h2>ابدأ حلقتك الأولى اليوم.</h2>
+          <p>حمّل TinyStudio لويندوز، وفعّله بكود اشتراكك، ودع Claude يبني معك.</p>
+          <a class="btn btn-ink btn-lg" href="/download" data-download>
+            <span>تحميل لويندوز</span>
+            <span class="btn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14" /></svg></span>
+          </a>
+          <span class="final-meta" data-dl-meta>ويندوز 10 و11 · 64-bit</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="foot-top">
+      <div class="foot-brand">
+        <div class="brand"><img src="/assets/img/icon-64.png" alt="" width="28" height="28" /><span class="brand-name">TinyStudio</span></div>
+        <p>منتج من <b>واضح برو</b> · Wadih Pro<br />أسّسها الحمزة.</p>
+      </div>
+      <div class="foot-links">
+        <div><span>المنتج</span><a href="#features">المزايا</a><a href="#how">طريقة العمل</a><a href="/download" data-download>التحميل</a></div>
+        <div><span>الشركة</span><a href="/privacy/">سياسة الخصوصية</a><a href="/terms/">شروط الاستخدام</a><a href="#faq">الأسئلة</a></div>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 واضح برو. جميع الحقوق محفوظة.</span>
+      <span>Claude علامة تجارية لشركة Anthropic. TinyStudio منتج مستقل غير تابع لها.</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/assets/js/site.js?v=ed6c3c333e"></script>
+</body>
+</html>

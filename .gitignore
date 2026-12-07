@@ -4,3 +4,4 @@ template/out/
 *.log
 RELEASE_NOTES.md
 .tinystudio/
+.wrangler/
