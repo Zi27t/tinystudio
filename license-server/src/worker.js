@@ -14,7 +14,7 @@ const TIERS = ['basic', 'pro'];
 const PAYS = ['zaincash', 'asia', 'cash', 'transfer', 'free', 'other'];
 const DEFAULT_SETTINGS = {
   contact: '',
-  download: 'https://github.com/Zi27t/tinystudio-releases/releases/latest',
+  download: 'https://wadih.pro',
   template: 'كود اشتراك TinyStudio:\n{code}\n\nالباقة: {tier}\nالمدة: {plan}\nعدد الأجهزة: {devices}\n\nالتحميل: {download}\nبعد التثبيت افتح البرنامج والصق الكود.',
   remind: 'هلا {note} 👋\nاشتراكك بـ TinyStudio ({tier}) ينتهي {when}.\nإذا تريد تجدد، راسلني وأمددلك نفس الكود.',
   // إعلان يطلع داخل البرنامج لكل المشتركين: JSON {id, text, link} أو فارغ
