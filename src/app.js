@@ -796,12 +796,16 @@ function markThemePick() {
   const r = document.documentElement;
   $$('#st-theme [data-theme]').forEach((b) => b.classList.toggle('on', b.dataset.theme === r.dataset.theme));
   $$('#st-ui [data-ui]').forEach((b) => b.classList.toggle('on', b.dataset.ui === r.dataset.ui));
+  $$('#st-accent [data-accent]').forEach((b) => b.classList.toggle('on', b.dataset.accent === r.dataset.accent));
   $('#st-eco').checked = r.dataset.eco === '1';
-  $('#st-ui-note').textContent =
-    r.dataset.glass === 'css'
-      ? 'ويندوزك ما يدعم الزجاج الحقيقي (يحتاج ويندوز 11)، فالزجاجي يطلع بخلفية متدرجة بدل سطح المكتب.'
-      : 'الزجاجي: خلفية سطح المكتب تبين ورا البرنامج مضببة، ولوحات شفافة وحواف أنعم.';
+  $('#st-ui-note').textContent = 'الحديث: رمادي هادي وحواف ناعمة، تبويبات مثل ماك، ونوافذ وقوائم أخف على العين.';
 }
+$('#st-accent').onclick = (e) => {
+  const b = e.target.closest('[data-accent]');
+  if (!b) return;
+  setAccent(b.dataset.accent);
+  markThemePick();
+};
 $('#st-ui').onclick = (e) => {
   const b = e.target.closest('[data-ui]');
   if (!b) return;

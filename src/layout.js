@@ -13,7 +13,15 @@ function setTheme(name) {
 }
 
 // ---------- شكل الواجهة: كلاسيكي أو زجاجي ----------
-const UI_STYLES = { classic: 'كلاسيكي', glass: 'زجاجي' };
+const UI_STYLES = { classic: 'كلاسيكي', mac: 'حديث (مثل ماك)' };
+const ACCENTS = { blue: '#0a84ff', purple: '#bf5af2', pink: '#ff375f', orange: '#ff9f0a', green: '#30d158', graphite: '#8e8e93', gold: '#e5a84f' };
+function setAccent(name) {
+  if (!ACCENTS[name]) name = 'blue';
+  document.documentElement.dataset.accent = name;
+  localStorage.setItem('ts5-accent', name);
+  cssCache.clear();
+  if (S.view === 'studio') renderTimeline(), (MET.dirty = true), drawMeters();
+}
 // يخبر النافذة بالثيم والواجهة (لون أزرار النافذة، والزجاج الحقيقي من ويندوز 11)
 async function syncChrome() {
   const r = document.documentElement;
@@ -25,9 +33,12 @@ async function syncChrome() {
   } catch {}
 }
 function setUiStyle(name) {
+  if (name === 'glass') name = 'mac';
   if (!UI_STYLES[name]) name = 'classic';
   document.documentElement.dataset.ui = name;
   localStorage.setItem('ts5-ui', name);
+  // لون التمييز الافتراضي لكل واجهة (إذا المستخدم ما اختار لون بنفسه)
+  if (!localStorage.getItem('ts5-accent')) document.documentElement.dataset.accent = name === 'mac' ? 'blue' : 'gold';
   syncChrome();
   cssCache.clear();
   if (S.view === 'studio') renderTimeline(), (MET.dirty = true), drawMeters();

@@ -905,14 +905,15 @@ const CHROME = { black: ['#0b0b0c', '#c9c9d1'], gray: ['#1c1c1c', '#d2d2d2'], wh
 const glassNative = () => process.platform === 'win32' && (+String(os.release()).split('.')[2] || 0) >= 22621;
 function chromeOf() {
   const [bg, symbolColor] = CHROME[settings.theme] || CHROME.gray;
-  const glass = settings.ui === 'glass' && glassNative();
+  // «حديث مثل ماك»: Mica خفيفة من ويندوز 11 (الشريط العلوي والفراغات بس، اللوحات صلبة)
+  const glass = (settings.ui === 'mac' || settings.ui === 'glass') && glassNative();
   return { bg: glass ? '#00000000' : bg, symbolColor, glass };
 }
 function applyChrome() {
   if (!win || win.isDestroyed()) return;
   const c = chromeOf();
   try {
-    win.setBackgroundMaterial(c.glass ? 'acrylic' : 'none');
+    win.setBackgroundMaterial(c.glass ? 'mica' : 'none');
     win.setBackgroundColor(c.bg);
     win.setTitleBarOverlay({ color: c.bg, symbolColor: c.symbolColor, height: 40 });
   } catch {}
@@ -967,7 +968,8 @@ function registerLicenseIpc() {
   });
   ipcMain.handle('win:chrome', (_e, { theme, ui } = {}) => {
     if (CHROME[theme]) settings.theme = theme;
-    if (ui === 'classic' || ui === 'glass') settings.ui = ui;
+    if (ui === 'classic' || ui === 'mac') settings.ui = ui;
+    if (ui === 'glass') settings.ui = 'mac';
     saveSettings();
     applyChrome();
     return { glassNative: glassNative() };
@@ -989,7 +991,7 @@ function createWindow() {
     minWidth: 1180,
     minHeight: 720,
     backgroundColor: look.bg,
-    ...(look.glass ? { backgroundMaterial: 'acrylic' } : {}),
+    ...(look.glass ? { backgroundMaterial: 'mica' } : {}),
     title: 'TinyStudio',
     icon: path.join(__dirname, 'src', 'assets', 'icon.png'),
     titleBarStyle: 'hidden',
