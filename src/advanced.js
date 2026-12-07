@@ -10,6 +10,7 @@ function curShotClip() {
   return sel || (m && E.edl && E.edl.clips.find((k) => k.track === m.id && k.type === 'shot' && f >= k.start && f < k.start + k.dur)) || null;
 }
 function enterAdvanced(c) {
+  if (!needPro('advanced')) return;
   if (!c || c.type !== 'shot') return toast('حط المؤشر على لقطة من الكود أول', true);
   ADV.on = true;
   ADV.ref = c.ref;

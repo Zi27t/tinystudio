@@ -130,6 +130,7 @@ ts.on('engine:log', (l) => {
   box.scrollTop = box.scrollHeight;
 });
 async function pickChannel() {
+  if (S.settings && S.settings.channelDir && !needPro('channels')) return;
   const p = await ts.pickFolder('اختار مجلد القناة');
   if (!p) return;
   await ts.setSettings({ channelDir: p });

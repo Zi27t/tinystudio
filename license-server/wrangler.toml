@@ -13,3 +13,11 @@ fallthrough = false
 binding = "DB"
 database_name = "tinystudio-licenses"
 database_id = "4d8288b5-d1cc-423f-b15f-e4ccccfa728b"
+
+# نسخة احتياطية يومية (4 الفجر بتوقيت بغداد)
+[triggers]
+crons = ["0 1 * * *"]
+
+[[kv_namespaces]]
+binding = "BACKUPS"
+id = "27ef1db18f7d4354a4113461b1cacb2c"

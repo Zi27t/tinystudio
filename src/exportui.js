@@ -2,7 +2,7 @@
 const EX = { caps: null, running: false, result: null, opts: null };
 const EX_PRESETS = [
   { id: 'yt', label: 'يوتيوب 1080p', sub: 'H.264 · كرت الشاشة', o: { format: 'h264', encoder: 'gpu', scale: 1, crf: 19 } },
-  { id: '4k', label: '4K', sub: 'H.264 · 3840×2160', o: { format: 'h264', encoder: 'gpu', scale: 2, crf: 18 } },
+  { id: '4k', label: '4K', sub: 'H.264 · 3840×2160', feat: 'export4k', o: { format: 'h264', encoder: 'gpu', scale: 2, crf: 18 } },
   { id: 'draft', label: 'مسودة سريعة', sub: '540p · للمراجعة', o: { format: 'h264', encoder: 'gpu', scale: 0.5, crf: 28 } },
   { id: 'hevc', label: 'H.265', sub: 'نفس الجودة بحجم أصغر', o: { format: 'h265', encoder: 'gpu', scale: 1, crf: 21 } },
   { id: 'prores', label: 'ProRes', sub: 'MOV للمونتاج', o: { format: 'prores', scale: 1 } },
@@ -80,7 +80,10 @@ async function openExportDialog(preset) {
   }
   EX.caps = await ts.exportCaps();
   const scales = [[0.5, '50%'], [0.6667, '66%'], [1, '100%'], [1.5, '150%'], [2, '200%']];
-  $('#ex-scale').innerHTML = scales.map(([v, l]) => `<option value="${v}" ${v === 1 ? 'selected' : ''}>${Math.round(P.width * v)}×${Math.round(P.height * v)} (${l})</option>`).join('');
+  const big = feat('export4k');
+  $('#ex-scale').innerHTML = scales
+    .map(([v, l]) => `<option value="${v}" ${v === 1 ? 'selected' : ''} ${v > 1 && !big ? 'disabled' : ''}>${Math.round(P.width * v)}×${Math.round(P.height * v)} (${l})${v > 1 && !big ? ' · احترافية' : ''}</option>`)
+    .join('');
   const nths = [[1, `${P.fps} fps (الأصلي)`]];
   if (P.fps % 2 === 0) nths.push([2, `${P.fps / 2} fps`]);
   if (P.fps === 60) nths.push([2.5, '24 fps (تقريبي)']);
@@ -93,10 +96,11 @@ async function openExportDialog(preset) {
   const studio = S.ep.mode === 'studio';
   show($('#ex-channel'), studio);
   show($('#ex-bake'), studio);
-  $('#ex-presets').innerHTML = EX_PRESETS.map((p) => `<button class="exp" data-p="${p.id}"><b>${esc(p.label)}</b><span>${esc(p.sub)}</span></button>`).join('');
+  $('#ex-presets').innerHTML = EX_PRESETS.map((p) => `<button class="exp" data-p="${p.id}" ${p.feat && !feat(p.feat) ? 'data-locked' : ''}><b>${esc(p.label)}</b><span>${esc(p.sub)}</span></button>`).join('');
   $('#ex-presets').querySelectorAll('.exp').forEach((b) =>
     b.addEventListener('click', () => {
       const p = EX_PRESETS.find((x) => x.id === b.dataset.p);
+      if (p.feat && !needPro(p.feat)) return;
       if (p.o.format) $('#ex-format').value = p.o.format;
       if (p.o.encoder) $('#ex-encoder').value = p.o.encoder;
       if (p.o.scale) $('#ex-scale').value = String(p.o.scale);

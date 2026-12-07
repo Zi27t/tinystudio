@@ -37,3 +37,9 @@ body.gate { background: radial-gradient(1000px 620px at 50% -25%, var(--gold-sof
 @keyframes pop { from { transform: scale(0.5); opacity: 0; } }
 .spin { width: 15px; height: 15px; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* لازم تحديث */
+.upd-line { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); font-size: 13px; color: var(--text-2); }
+.upd-bar { height: 6px; border-radius: 3px; background: var(--panel-3); overflow: hidden; margin-top: 10px; }
+.upd-bar i { display: block; height: 100%; background: var(--gold); transition: width 0.3s; }
+.gate .mono { font-family: Consolas, "Cascadia Mono", monospace; direction: ltr; unicode-bidi: isolate; }

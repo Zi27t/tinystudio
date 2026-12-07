@@ -119,6 +119,7 @@ ts.updateState().then((u) => ((UPD = u), paintUpdates()));
 // ================= قناة جديدة =================
 let ncParent = '';
 function openNewChannel() {
+  if (S.settings && S.settings.channelDir && !needPro('channels')) return;
   ['#nc-name', '#nc-desc', '#nc-look', '#nc-colors', '#nc-pacing'].forEach((s) => ($(s).value = ''));
   $('#nc-format').value = 'horizontal';
   $('#nc-fps').value = '30';
@@ -157,6 +158,7 @@ $('#nc-create').onclick = async () => {
 
 // ================= تبديل القناة =================
 async function switchChannel(dir) {
+  if (!needPro('channels')) return;
   await ts.setSettings({ channelDir: dir });
   await loadAppState();
   S.ep = null;
@@ -219,11 +221,12 @@ openSettings = async function (tab) {
   await _openSettings();
   $('#st-ver').textContent = `النسخة ${S.version || ''}`;
   $('#st-autoupdate').checked = S.settings.autoUpdate !== false;
+  $('#st-reports').value = S.settings.reportErrors || 'ask';
   fillChannelTab();
   selectSettingsTab(typeof tab === 'string' ? tab : 'general');
 };
 $('#st-save').addEventListener('click', async () => {
-  await ts.setSettings({ autoUpdate: $('#st-autoupdate').checked });
+  await ts.setSettings({ autoUpdate: $('#st-autoupdate').checked, reportErrors: $('#st-reports').value });
   if (S.mode === 'style' && S.channel) {
     const cfg = S.channel.config || {};
     const next = { name: $('#st-ch-name').value.trim() || S.channel.title, format: $('#st-ch-format').value, fps: +$('#st-ch-fps').value, description: $('#st-ch-desc').value.trim() };
@@ -359,7 +362,12 @@ function paintLicense() {
     return;
   }
   const until = l.expires ? `ينتهي ${licDate(l.expires)} · باقي ${daysAr(l.daysLeft)}` : 'مدى الحياة';
-  box.innerHTML = `<div class="upd-card${l.daysLeft != null && l.daysLeft <= 3 ? ' warn' : ''}"><img src="assets/icon-64.png" alt="" /><div><b>اشتراك ${esc(l.plan || '')}</b><span>${until}</span></div></div>
+  const pro = (l.tier || 'pro') === 'pro';
+  const feats = Object.keys(FEATURE_LABEL)
+    .map((f) => `<span class="feat-chip ${feat(f) ? 'on' : 'off'}">${icon(feat(f) ? 'check' : 'lock')}${esc(FEATURE_LABEL[f])}</span>`)
+    .join('');
+  box.innerHTML = `<div class="upd-card${l.daysLeft != null && l.daysLeft <= 3 ? ' warn' : ''}"><img src="assets/icon-64.png" alt="" /><div><b>الباقة ${pro ? 'الاحترافية' : 'العادية'} · ${esc(l.plan || '')}</b><span>${until}</span></div><span class="tier-tag ${pro ? 'pro' : ''}">${pro ? 'PRO' : 'BASIC'}</span></div>
+    <div class="feat-list">${feats}</div>
     <div class="lic-grid">
       <div><span>الكود</span><code>${esc(l.masked)}</code></div>
       <div><span>هذا الجهاز</span>${esc(l.device)} · <code>${esc(l.machine)}</code></div>
@@ -380,6 +388,68 @@ function paintLicense() {
     if (r.result === 'error') toast(r.error === 'network' ? 'لازم نت حتى تشيل الاشتراك' : 'ما گدرت أشيل الاشتراك', true);
   };
 }
+// ---------- تقارير الأخطاء ----------
+ts.on('report:ask', (r) => {
+  $('#report-msg').textContent = r.count > 1 ? `${r.count} أخطاء، آخرها: ${r.message}` : r.message;
+  show($('#report-card'), true);
+});
+const answerReport = (a, msg) => {
+  ts.answerReport(a);
+  show($('#report-card'), false);
+  if (msg) toast(msg);
+};
+$('#rep-yes').onclick = () => answerReport({ yes: true }, 'انرسل التقرير. شكراً!');
+$('#rep-always').onclick = () => answerReport({ always: true }, 'التقارير راح تنرسل تلقائياً. تگدر تغيّرها من الإعدادات.');
+$('#rep-no').onclick = () => answerReport({}, '');
+
+// ---------- استرجاع بعد الطفي ----------
+// نحفظ آخر حلقة ومكان المؤشر كل كم ثانية؛ إذا البرنامج انطفى نرجّعك لنفس المكان
+let lastMark = '';
+setInterval(() => {
+  const ep = S.ep && S.ep.id ? { id: S.ep.id, title: S.ep.title, frame: P.frame || 0 } : null;
+  const k = JSON.stringify(ep);
+  if (k !== lastMark) (lastMark = k), ts.markSession(ep);
+}, 3000);
+(async () => {
+  let rec;
+  try {
+    rec = await ts.appRecovery();
+  } catch {
+    return;
+  }
+  if (!rec || (!rec.crashed && !rec.renderer)) return;
+  const last = rec.last;
+  if (!last || !last.id) return;
+  const back = async () => {
+    await openEpisode(last.id, { title: last.title });
+    setTimeout(() => P.ready && seek(last.frame || 0), 2500);
+  };
+  // الواجهة طفت وهي شغالة: نرجع مباشرة؛ البرنامج كله انطفى: نسأل
+  if (rec.renderer) return back();
+  const bar = $('#ann-bar');
+  $('#ann-text').textContent = `البرنامج انطفى آخر مرة وأنت شغال على «${last.title || 'حلقة'}». شغلك محفوظ.`;
+  const link = $('#ann-link');
+  link.textContent = 'رجّعني لها';
+  show(link, true);
+  link.onclick = () => (show(bar, false), back());
+  $('#ann-close').onclick = () => show(bar, false);
+  paintIcons(bar);
+  window.__recoveryBar = true;
+  show(bar, true);
+})();
+
+// الباقة: نحدّث الميزات المفتوحة ونعلّم الأزرار المقفولة
+function applyPlan(l) {
+  PLAN.enforced = !!(l && l.enforced);
+  PLAN.tier = (l && l.tier) || 'pro';
+  PLAN.features = l && Array.isArray(l.features) ? l.features : null;
+  $$('[data-feat]').forEach((el) => el.toggleAttribute('data-locked', !feat(el.dataset.feat)));
+  if (S.sideTab === 'mixer' && typeof renderMixer === 'function') renderMixer();
+  if (typeof renderEffectsLibrary === 'function') renderEffectsLibrary();
+}
+$('#pro-close').onclick = () => $('#dlg-pro').close();
+$('#pro-details').onclick = () => ($('#dlg-pro').close(), openSettings('license'));
+
 // شريحة الأيام الباقية بالشريط العلوي (تنخفي إذا الاشتراك مدى الحياة أو بنسخة التطوير)
 function paintLicPill() {
   const pill = $('#lic-pill');
@@ -393,6 +463,7 @@ function paintLicPill() {
 $('#lic-pill').onclick = () => openSettings('license');
 ts.on('license:status', (l) => {
   LIC = l;
+  applyPlan(l);
   paintLicense();
   paintLicPill();
 });
@@ -408,6 +479,7 @@ async function checkAnnouncement() {
   }
   const a = info && info.announce;
   const bar = $('#ann-bar');
+  if (window.__recoveryBar) return;
   if (!a || !a.text || localStorage.getItem('ts5-ann-seen') === a.id) return show(bar, false);
   $('#ann-text').textContent = a.text;
   const link = $('#ann-link');
@@ -424,6 +496,7 @@ checkAnnouncement();
 setInterval(checkAnnouncement, 3 * 3600 * 1000);
 (async () => {
   LIC = await ts.licenseStatus();
+  applyPlan(LIC);
   paintLicPill();
   if (LIC.enforced && LIC.daysLeft != null && LIC.daysLeft <= 3) toast(LIC.daysLeft ? `اشتراكك ينتهي بعد ${daysAr(LIC.daysLeft)}. جدده حتى ما ينقفل البرنامج.` : 'اشتراكك ينتهي اليوم. جدده حتى ما ينقفل البرنامج.');
 })();

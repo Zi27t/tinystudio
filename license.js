@@ -32,6 +32,15 @@ let current = { state: 'none' };
 let onChange = () => {};
 let info = null;
 let infoAt = 0;
+let infoMv = '';
+
+// مقارنة نسخ مثل 0.9.0
+function verCmp(a, b) {
+  const pa = String(a || '0').split('.').map((x) => parseInt(x, 10) || 0);
+  const pb = String(b || '0').split('.').map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  return 0;
+}
 let timers = [];
 
 const file = () => path.join(app.getPath('userData'), 'license.json');
@@ -87,7 +96,8 @@ function evaluate() {
   if (!p) return { state: 'invalid', code: saved.code };
   // ما نقبل الساعة ترجع لورا: نستخدم أكبر وقت شفناه
   const clock = Math.max(now, saved.lastSeen || 0, p.t);
-  const base = { code: p.c, plan: p.p, expires: p.e || 0, lastCheck: p.t };
+  // الباقة والميزات وأقل نسخة كلها داخل التوكن الموقّع (التوكنات القديمة بدونها = احترافية)
+  const base = { code: p.c, plan: p.p, tier: p.k || 'pro', features: Array.isArray(p.f) ? p.f : null, mv: p.mv || '', expires: p.e || 0, lastCheck: p.t };
   if (p.e && clock >= p.e) return { ...base, state: 'expired' };
   if (clock - p.t > GRACE || now < p.t - 10 * 60e3) return { ...base, state: 'offline' };
   return { ...base, state: 'valid', daysLeft: p.e ? Math.max(0, Math.ceil((p.e - clock) / DAY)) : null };
@@ -100,12 +110,28 @@ function refresh() {
     const now = Date.now();
     if (now > (saved.lastSeen || 0)) (saved.lastSeen = now), save();
   }
-  if (before.state !== current.state || before.daysLeft !== current.daysLeft || before.code !== current.code) onChange(status());
+  const sig = (c) => [c.state, c.daysLeft, c.code, c.tier, (c.features || []).join(), c.mv].join('|');
+  if (sig(before) !== sig(current)) onChange(status());
   return current;
 }
 
+// أقل نسخة مسموحة: من التوكن أو من معلومات السيرفر (الأحدث بيناتهم)
+function minVersion() {
+  const a = current.mv || '';
+  return verCmp(infoMv, a) > 0 ? infoMv : a;
+}
+function updateRequired() {
+  const mv = minVersion();
+  return !!(ENFORCED && mv && verCmp(app.getVersion(), mv) < 0);
+}
 function ok() {
-  return !ENFORCED || current.state === 'valid';
+  return !ENFORCED || (current.state === 'valid' && !updateRequired());
+}
+// ميزة مفتوحة بباقة هذا المشترك؟
+function has(feature) {
+  if (!ENFORCED) return true;
+  if (current.state !== 'valid') return false;
+  return !current.features || current.features.includes(feature);
 }
 
 function status() {
@@ -119,6 +145,10 @@ function status() {
     expires: current.expires || 0,
     daysLeft: current.daysLeft == null ? null : current.daysLeft,
     lastCheck: current.lastCheck || 0,
+    tier: current.tier || 'pro',
+    features: current.features || null,
+    minVersion: minVersion(),
+    updateRequired: updateRequired(),
     device: os.hostname(),
     machine: machineId().slice(0, 8).toUpperCase(),
     version: app.getVersion(),
@@ -174,6 +204,7 @@ async function check() {
   try {
     const r = await request('POST', '/api/check', payload(saved.code));
     if (verify(r.token)) (saved.token = r.token), (saved.reason = null);
+    getInfo(true).catch(() => {});
   } catch (e) {
     if (HARD.has(e.message)) (saved.token = null), (saved.reason = e.message), (saved.expires = (e.data && e.data.expires) || 0);
   }
@@ -198,11 +229,26 @@ async function deactivate() {
 }
 
 // معلومات عامة من السيرفر (رسالة التواصل والإعلان): تنحفظ ساعة
-async function getInfo() {
-  if (info && Date.now() - infoAt < 3600e3) return info;
+// تقرير خطأ لصاحب البرنامج (بس بالنسخة المثبتة، وبموافقة المستخدم: القرار بالعملية الرئيسية)
+async function report(r) {
+  if (!ENFORCED || !cfg.server) return false;
+  try {
+    await request('POST', '/api/report', { ...r, device: machineId(), code: (saved && saved.code) || '', name: os.hostname().slice(0, 80), version: app.getVersion() });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function getInfo(force) {
+  if (!force && info && Date.now() - infoAt < 3600e3) return info;
   try {
     info = await request('GET', '/api/info');
     infoAt = Date.now();
+    if ((info.minVersion || '') !== infoMv) {
+      infoMv = info.minVersion || '';
+      onChange(status());
+    }
   } catch {
     return info || { contact: '', download: '', announce: null };
   }
@@ -218,8 +264,10 @@ function init(cb) {
   if (!ENFORCED) return;
   // أول تحقق بعد التشغيل بشوية، وبعدين كل 6 ساعات؛ ونعيد الحساب كل نص ساعة (انتهاء المدة وفترة بدون نت)
   timers.push(setTimeout(() => check(), 4000));
+  timers.push(setTimeout(() => getInfo(), 5000));
+  timers.push(setInterval(() => getInfo(), RECHECK));
   timers.push(setInterval(() => check(), RECHECK));
   timers.push(setInterval(() => refresh(), 30 * 60e3));
 }
 
-module.exports = { init, ok, status, activate, check, deactivate, info: getInfo, enforced: () => ENFORCED };
+module.exports = { report, init, ok, has, status, activate, check, deactivate, info: () => getInfo(), enforced: () => ENFORCED, verCmp };

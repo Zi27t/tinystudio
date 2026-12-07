@@ -41,8 +41,35 @@ function contactBox() {
   return `<div class="contact"><b>ما عندك كود؟</b>${html}</div>`;
 }
 
+// صاحب البرنامج طلب نسخة أحدث: نعرض حالة التحديث التلقائي
+let UPD = null;
+function updText(u) {
+  if (!u) return 'نفحص التحديثات…';
+  if (u.state === 'downloading') return `ينزل التحديث ${u.next || ''}: ${u.percent || 0}%`;
+  if (u.state === 'ready') return `التحديث ${u.next || ''} جاهز. أعد التشغيل حتى يتثبت.`;
+  if (u.state === 'available') return `لگينا التحديث ${u.next || ''}، ينزل هسه…`;
+  if (u.state === 'checking') return 'نفحص التحديثات…';
+  if (u.state === 'error') return 'ما گدرنا نفحص التحديثات. تأكد من النت وجرّب.';
+  return 'ما لگينا التحديث بعد. جرّب بعد شوية، أو نزّله من رابط التحميل.';
+}
+function renderUpdate() {
+  const s = ST;
+  const u = UPD;
+  const ready = u && u.state === 'ready';
+  const busy = u && ['checking', 'available', 'downloading'].includes(u.state);
+  $('#g-body').innerHTML = `<h1><span class="ic warn">${ICON.warn}</span>لازم تحدّث البرنامج</h1>
+    <p class="lead">صاحب البرنامج طلب نسخة <span class="mono">${esc(s.minVersion)}</span> أو أحدث، ونسختك <span class="mono">${esc(s.version)}</span>. التحديث ينزل تلقائياً، وإعداداتك وحلقاتك تبقى مثل ما هي.</p>
+    <div class="upd-line">${busy ? '<span class="spin"></span>' : ''}<span>${esc(updText(u))}</span></div>
+    ${u && u.state === 'downloading' ? `<div class="upd-bar"><i style="width:${u.percent || 0}%"></i></div>` : ''}
+    <div class="alt"><button class="primary" id="g-upd" ${busy ? 'disabled' : ''}>${ready ? 'أعد التشغيل وثبّت' : 'افحص التحديث'}</button></div>
+    ${INFO && INFO.download ? `<div class="contact"><b>أو نزّله بنفسك</b><a data-url="${esc(INFO.download)}">${esc(INFO.download.replace(/^https?:\/\//, ''))}</a></div>` : ''}`;
+  $('#g-upd').onclick = () => (ready ? ts.installUpdate() : ts.checkUpdate());
+  document.querySelectorAll('.contact a').forEach((a) => (a.onclick = () => ts.openExternal(a.dataset.url)));
+}
+
 function render(note = '') {
   const s = ST || { state: 'none' };
+  if (s.updateRequired) return renderUpdate();
   let h = '';
   const same = s.code ? `<span class="mono">${esc(s.masked)}</span>` : '';
   if (s.state === 'expired') {
@@ -150,4 +177,15 @@ ts.on('license:status', (s) => {
   ST = s;
   if (s.ok) return ts.licenseContinue();
   render();
+});
+ts.on('update:status', (u) => {
+  UPD = u;
+  if (ST && ST.updateRequired) renderUpdate();
+});
+ts.updateState().then((u) => {
+  UPD = u;
+  if (ST && ST.updateRequired) {
+    renderUpdate();
+    if (!u || ['idle', 'none', 'error'].includes(u.state)) ts.checkUpdate();
+  }
 });

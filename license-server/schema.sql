@@ -8,7 +8,10 @@ CREATE TABLE IF NOT EXISTS codes (
   status TEXT NOT NULL DEFAULT 'active', -- active | revoked
   created_at INTEGER NOT NULL,
   activated_at INTEGER,                -- أول تفعيل: المدة تبدي من هنا
-  expires_at INTEGER                   -- NULL = ما انفعل بعد أو مدى الحياة
+  expires_at INTEGER,                  -- NULL = ما انفعل بعد أو مدى الحياة
+  tier TEXT NOT NULL DEFAULT 'pro',    -- basic | pro
+  price INTEGER NOT NULL DEFAULT 0,    -- سعر البيع بالدينار
+  pay TEXT NOT NULL DEFAULT ''         -- zaincash | asia | cash | transfer | free | other
 );
 CREATE INDEX IF NOT EXISTS codes_created ON codes (created_at);
 
@@ -37,3 +40,33 @@ CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+-- سجل المبيعات: كل بيعة أو تجديد أو ترقية
+CREATE TABLE IF NOT EXISTS sales (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  code TEXT,
+  amount INTEGER NOT NULL DEFAULT 0,
+  pay TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'new',     -- new | renew | upgrade
+  note TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS sales_at ON sales (at);
+CREATE INDEX IF NOT EXISTS sales_code ON sales (code);
+
+-- تقارير الأخطاء من البرنامج (بموافقة المستخدم)
+CREATE TABLE IF NOT EXISTS reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  code TEXT,
+  device TEXT,
+  name TEXT NOT NULL DEFAULT '',
+  version TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT '',
+  message TEXT NOT NULL DEFAULT '',
+  stack TEXT NOT NULL DEFAULT '',
+  ctx TEXT NOT NULL DEFAULT '',
+  ip TEXT NOT NULL DEFAULT '',
+  seen INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS reports_at ON reports (at);

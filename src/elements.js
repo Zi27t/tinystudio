@@ -181,6 +181,7 @@ function ensurePivot(sel, o) {
   o.tf.py = Math.round((sel.rect.y + sel.rect.h / 2 - sel.space.oy) / u - (o.tf.y || 0));
 }
 function toggleElKey(sel, name) {
+  if (!needPro('keyframes')) return;
   const f = shotFrame(sel.ref);
   if (!shotClipAt(sel.ref)) return toast('حرّك المؤشر داخل اللقطة أول', true);
   edit(() => {

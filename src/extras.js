@@ -108,6 +108,7 @@ setInterval(() => P.playing && drawMeters(), 80);
 function renderMixer() {
   const box = $('#mixer');
   if (!box || !E.edl) return;
+  if (!feat('mixer')) return (box.innerHTML = proPanel('mixer'));
   const auds = tracks().filter((t) => t.kind === 'audio');
   box.innerHTML = `<div class="mx-strips">${auds
     .map(
@@ -147,6 +148,7 @@ $('#mixer').addEventListener('click', (e) => {
 });
 // الخفض التلقائي: فترات الكلام من موجة الصوت، وكيفريمات على مقاطع الموسيقى
 async function autoDuck(voiceId, musicId, amount = -14, fade = 0.35) {
+  if (!needPro('mixer')) return;
   if (!E.edl) return;
   voiceId = voiceId || (firstAudio() && firstAudio().id);
   const auds = tracks().filter((t) => t.kind === 'audio');
@@ -219,6 +221,7 @@ const CLIP_FX = {
 };
 const fxDefaults = (id) => Object.fromEntries(CLIP_FX[id].params.map((p) => [p[0], p[2] === 'color' || p[2] === 'bool' ? p[3] : p[5]]));
 function applyClipFx(c, id) {
+  if (!needPro('effects')) return;
   if (!c || c.type === 'audio') return toast('المؤثرات للمقاطع المرئية', true);
   edit(() => {
     c.fx = c.fx || {};
@@ -289,6 +292,7 @@ $('#inspector').addEventListener('click', (e) => {
 function renderEffectsLibrary() {
   const box = $('#effects-lib');
   if (!box) return;
+  if (!feat('effects')) return (box.innerHTML = proPanel('effects'));
   box.innerHTML = Object.entries(CLIP_FX).map(([k, d]) => `<div class="eitem fx" data-fx="${k}">${icon(d.icon)}<span>${esc(d.label)}</span></div>`).join('');
   box.querySelectorAll('.eitem').forEach((el) => {
     el.draggable = true;
@@ -304,6 +308,7 @@ function renderEffectsLibrary() {
   });
 }
 function dropEffect(item, e) {
+  if (!needPro('effects')) return;
   const el = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.classList && x.classList.contains('clip'));
   const c = el && clipById(el.dataset.id);
   if (!c) return toast('افلت المؤثر فوق مقطع', true);
@@ -378,7 +383,7 @@ $('#bk-close').onclick = () => $('#dlg-backups').close();
 
 // ================= الترجمة التلقائية =================
 function openCaptions() {
-  if (!E.edl) return;
+  if (!E.edl || !needPro('captions')) return;
   const auds = E.edl.clips.filter((c) => c.type === 'audio' && c.src);
   if (!auds.length) return toast('ما في صوت بالتايملاين', true);
   $('#cap-src').innerHTML = auds.map((c) => `<option value="${esc(c.id)}">${esc(c.track)} · ${esc(clipLabel(c))} (${fmtTC(c.dur, P.fps)})</option>`).join('');

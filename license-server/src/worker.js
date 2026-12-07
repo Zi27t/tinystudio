@@ -1,17 +1,28 @@
 // سيرفر اشتراكات TinyStudio على Cloudflare Workers + D1
-// - البرنامج: /api/activate (تفعيل كود على جهاز)، /api/check (تحقق دوري)، /api/deactivate، /api/info
+// - البرنامج: /api/activate (تفعيل كود على جهاز)، /api/check (تحقق دوري)، /api/deactivate، /api/info، /api/report (تقارير الأخطاء)
 // - الداشبورد: / (صفحة) و /admin/api/* (محمية بكلمة سر)
-// كل رد ناجح للبرنامج يجي ويه «توكن» موقّع بمفتاح Ed25519 خاص (SIGNING_KEY) والبرنامج يتحقق منه بالمفتاح العام
+// - نسخة احتياطية يومية (cron) لقاعدة البيانات بـ KV
+// كل رد ناجح للبرنامج يجي ويه «توكن» موقّع بمفتاح Ed25519 خاص (SIGNING_KEY) والبرنامج يتحقق منه بالمفتاح العام.
+// التوكن بيه الباقة والميزات المفتوحة وأقل نسخة مسموحة، فما ينعدلن بدون ما ينكسر التوقيع
 import ADMIN_HTML from './admin.html';
 
 const DAY = 86400000;
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // بدون I O 0 1 حتى ما تنلخبط
+// الميزات الي تتوزع على الباقات (الاحترافية بيها الكل)
+const FEATURES = ['advanced', 'captions', 'effects', 'keyframes', 'mixer', 'export4k', 'queue', 'publish', 'shorts', 'channels'];
+const TIERS = ['basic', 'pro'];
+const PAYS = ['zaincash', 'asia', 'cash', 'transfer', 'free', 'other'];
 const DEFAULT_SETTINGS = {
   contact: '',
   download: 'https://github.com/Zi27t/tinystudio-releases/releases/latest',
-  template: 'كود اشتراك TinyStudio:\n{code}\n\nالمدة: {plan}\nعدد الأجهزة: {devices}\n\nالتحميل: {download}\nبعد التثبيت افتح البرنامج والصق الكود.',
+  template: 'كود اشتراك TinyStudio:\n{code}\n\nالباقة: {tier}\nالمدة: {plan}\nعدد الأجهزة: {devices}\n\nالتحميل: {download}\nبعد التثبيت افتح البرنامج والصق الكود.',
+  remind: 'هلا {note} 👋\nاشتراكك بـ TinyStudio ({tier}) ينتهي {when}.\nإذا تريد تجدد، راسلني وأمددلك نفس الكود.',
   // إعلان يطلع داخل البرنامج لكل المشتركين: JSON {id, text, link} أو فارغ
   announce: '',
+  // الميزات المفتوحة بالباقة العادية (40% من الميزات افتراضياً)
+  tiers: JSON.stringify({ basic: ['captions', 'effects', 'keyframes', 'mixer'] }),
+  // أقل نسخة مسموحة من البرنامج (الأقدم تطلب تحديث)؛ فارغ = كل النسخ
+  min_version: '',
 };
 
 class HttpError extends Error {
@@ -33,13 +44,21 @@ export default {
       if (p === '/api/activate' && req.method === 'POST') return json(await activate(req, env, true));
       if (p === '/api/check' && req.method === 'POST') return json(await activate(req, env, false));
       if (p === '/api/deactivate' && req.method === 'POST') return json(await deactivate(req, env));
-      if (p.startsWith('/admin/api/')) return json(await admin(req, env, p.slice('/admin/api/'.length), url));
+      if (p === '/api/report' && req.method === 'POST') return json(await report(req, env));
+      if (p.startsWith('/admin/api/')) {
+        const r = await admin(req, env, p.slice('/admin/api/'.length), url);
+        return r instanceof Response ? r : json(r);
+      }
       return json({ error: 'not_found' }, 404);
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.code, ...e.extra }, e.status);
       console.error(e && e.stack ? e.stack : e);
       return json({ error: 'server_error' }, 500);
     }
+  },
+  // نسخة احتياطية يومية
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(makeBackup(env));
   },
 };
 
@@ -61,10 +80,10 @@ function page(html) {
     },
   });
 }
-async function body(req) {
+async function body(req, max = 20000) {
   try {
     const t = await req.text();
-    if (t.length > 20000) throw 0;
+    if (t.length > max) throw 0;
     return JSON.parse(t || '{}') || {};
   } catch {
     throw new HttpError(400, 'bad_request');
@@ -83,6 +102,15 @@ function unb64(s) {
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
+const int = (v, lo, hi, d = 0) => Math.max(lo, Math.min(hi, Math.floor(Number.isFinite(+v) ? +v : d)));
+// مقارنة نسخ مثل 0.9.0
+function verCmp(a, b) {
+  const pa = String(a || '0').split('.').map((x) => parseInt(x, 10) || 0);
+  const pb = String(b || '0').split('.').map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  return 0;
+}
+const isVer = (v) => /^\d+\.\d+\.\d+$/.test(String(v || ''));
 
 export function normCode(s) {
   let raw = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -122,6 +150,13 @@ async function getSettings(env) {
   for (const r of rows) if (r.key in out) out[r.key] = r.value;
   return out;
 }
+function tiersOf(s) {
+  let basic = [];
+  try {
+    basic = (JSON.parse(s.tiers || '{}').basic || []).filter((f) => FEATURES.includes(f));
+  } catch {}
+  return { basic, pro: [...FEATURES] };
+}
 function announceOf(s) {
   try {
     const a = JSON.parse(s.announce || 'null');
@@ -131,7 +166,7 @@ function announceOf(s) {
 }
 async function publicInfo(env) {
   const s = await getSettings(env);
-  return { contact: s.contact, download: s.download, announce: announceOf(s) };
+  return { contact: s.contact, download: s.download, announce: announceOf(s), minVersion: isVer(s.min_version) ? s.min_version : '', features: FEATURES, tiers: tiersOf(s) };
 }
 
 // ---------- البرنامج ----------
@@ -179,9 +214,13 @@ async function activate(req, env, allowBind) {
     await env.DB.prepare('UPDATE devices SET last_seen = ?, name = ?, version = ? WHERE code = ? AND device = ?').bind(now, name, version, code, device).run();
     if (allowBind) await logEvent(env, code, device, 'reactivate', ip);
   }
+  const s = await getSettings(env);
+  const tier = TIERS.includes(row.tier) ? row.tier : 'pro';
+  const features = tiersOf(s)[tier];
+  const mv = isVer(s.min_version) ? s.min_version : '';
   const expires = row.expires_at || 0;
-  const token = await sign(env, { v: 1, c: code, d: device, p: row.plan, e: expires, t: now });
-  return { ok: true, token, plan: row.plan, expires, now };
+  const token = await sign(env, { v: 1, c: code, d: device, p: row.plan, k: tier, f: features, mv, e: expires, t: now });
+  return { ok: true, token, plan: row.plan, tier, features, minVersion: mv, expires, now };
 }
 
 async function deactivate(req, env) {
@@ -193,6 +232,39 @@ async function deactivate(req, env) {
   const r = await env.DB.prepare('DELETE FROM devices WHERE code = ? AND device = ?').bind(code, device).run();
   if (r.meta && r.meta.changes) await logEvent(env, code, device, 'deactivate', ip);
   return { ok: true };
+}
+
+// تقرير خطأ من البرنامج (بموافقة المستخدم)
+async function report(req, env) {
+  const ip = ipOf(req);
+  const b = await body(req, 40000);
+  const device = String(b.device || '').toLowerCase();
+  if (!/^[a-f0-9]{16,64}$/.test(device)) throw new HttpError(400, 'bad_device');
+  if (await tooMany(env, ip, 'report', 30, 3600e3)) throw new HttpError(429, 'too_many');
+  const code = normCode(b.code);
+  await env.DB.prepare('INSERT INTO reports (at, code, device, name, version, kind, message, stack, ctx, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(Date.now(), code, device, clip(b.name, 80), clip(b.version, 20), clip(b.kind, 30), clip(b.message, 500), clip(b.stack, 4000), clip(b.ctx, 2000), ip)
+    .run();
+  await logEvent(env, code, device, 'report', ip);
+  return { ok: true };
+}
+
+// ---------- النسخة الاحتياطية ----------
+async function snapshot(env) {
+  const all = async (sql) => (await env.DB.prepare(sql).all()).results || [];
+  const [codes, devices, sales, settings] = await Promise.all([all('SELECT * FROM codes'), all('SELECT * FROM devices'), all('SELECT * FROM sales'), all('SELECT * FROM settings')]);
+  return { app: 'tinystudio-license', v: 2, at: Date.now(), codes, devices, sales, settings };
+}
+async function makeBackup(env) {
+  if (!env.BACKUPS) return null;
+  const snap = await snapshot(env);
+  const key = 'backup-' + new Date(snap.at + 3 * 3600e3).toISOString().slice(0, 10);
+  await env.BACKUPS.put(key, JSON.stringify(snap), { metadata: { at: snap.at, codes: snap.codes.length, sales: snap.sales.length } });
+  // نخلي آخر 30 نسخة
+  const list = await env.BACKUPS.list({ prefix: 'backup-' });
+  const keys = list.keys.map((k) => k.name).sort();
+  for (const k of keys.slice(0, Math.max(0, keys.length - 30))) await env.BACKUPS.delete(k);
+  return key;
 }
 
 // ---------- الداشبورد ----------
@@ -234,6 +306,8 @@ async function checkSession(req, env) {
     return false;
   }
 }
+// شهر بتوقيت بغداد (UTC+3)
+const MONTH_SQL = "strftime('%Y-%m', at / 1000 + 10800, 'unixepoch')";
 
 async function admin(req, env, route, url) {
   const ip = ipOf(req);
@@ -250,16 +324,21 @@ async function admin(req, env, route, url) {
   }
   if (!(await checkSession(req, env))) throw new HttpError(401, 'login_required');
   const now = Date.now();
+  const q1 = (sql, ...a) => env.DB.prepare(sql).bind(...a).first();
+  const qa = async (sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results || [];
 
   if (route === 'stats' && req.method === 'GET') {
-    const q = (sql, ...a) => env.DB.prepare(sql).bind(...a).first();
-    const [all, revoked, unused, expired, devices, recent] = await Promise.all([
-      q('SELECT COUNT(*) AS n FROM codes'),
-      q("SELECT COUNT(*) AS n FROM codes WHERE status = 'revoked'"),
-      q("SELECT COUNT(*) AS n FROM codes WHERE status != 'revoked' AND activated_at IS NULL"),
-      q("SELECT COUNT(*) AS n FROM codes WHERE status != 'revoked' AND expires_at IS NOT NULL AND expires_at <= ?", now),
-      q('SELECT COUNT(*) AS n FROM devices'),
-      q('SELECT COUNT(*) AS n FROM devices WHERE last_seen > ?', now - 7 * DAY),
+    const month = new Date(now + 3 * 3600e3).toISOString().slice(0, 7);
+    const [all, revoked, unused, expired, devices, recent, soon, rev, reports] = await Promise.all([
+      q1('SELECT COUNT(*) AS n FROM codes'),
+      q1("SELECT COUNT(*) AS n FROM codes WHERE status = 'revoked'"),
+      q1("SELECT COUNT(*) AS n FROM codes WHERE status != 'revoked' AND activated_at IS NULL"),
+      q1("SELECT COUNT(*) AS n FROM codes WHERE status != 'revoked' AND expires_at IS NOT NULL AND expires_at <= ?", now),
+      q1('SELECT COUNT(*) AS n FROM devices'),
+      q1('SELECT COUNT(*) AS n FROM devices WHERE last_seen > ?', now - 7 * DAY),
+      q1("SELECT COUNT(*) AS n FROM codes WHERE status != 'revoked' AND expires_at IS NOT NULL AND expires_at > ? AND expires_at <= ?", now, now + 7 * DAY),
+      q1(`SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS n FROM sales WHERE ${MONTH_SQL} = ?`, month),
+      q1('SELECT COUNT(*) AS n FROM reports WHERE seen = 0'),
     ]);
     return {
       codes: all.n,
@@ -269,6 +348,10 @@ async function admin(req, env, route, url) {
       active: all.n - revoked.n - unused.n - expired.n,
       devices: devices.n,
       recent: recent.n,
+      soon: soon.n,
+      revenueMonth: rev.total,
+      salesMonth: rev.n,
+      reports: reports.n,
     };
   }
 
@@ -282,51 +365,69 @@ async function admin(req, env, route, url) {
     if (filter === 'expired') where.push("c.status != 'revoked' AND c.expires_at IS NOT NULL AND c.expires_at <= ?"), args.push(now);
     if (filter === 'active') where.push("c.status != 'revoked' AND c.activated_at IS NOT NULL AND (c.expires_at IS NULL OR c.expires_at > ?)"), args.push(now);
     if (filter === 'soon') where.push("c.status != 'revoked' AND c.expires_at IS NOT NULL AND c.expires_at > ? AND c.expires_at <= ?"), args.push(now, now + 7 * DAY);
+    if (filter === 'basic' || filter === 'pro') where.push('c.tier = ?'), args.push(filter);
     if (term) {
       where.push('(c.code LIKE ? OR c.note LIKE ? OR c.code IN (SELECT code FROM devices WHERE name LIKE ?))');
       const like = '%' + term.replace(/[%_]/g, '') + '%';
       args.push(like.toUpperCase(), like, like);
     }
-    const sql = `SELECT c.*, (SELECT COUNT(*) FROM devices d WHERE d.code = c.code) AS used, (SELECT MAX(last_seen) FROM devices d WHERE d.code = c.code) AS last_seen
+    const sql = `SELECT c.*, (SELECT COUNT(*) FROM devices d WHERE d.code = c.code) AS used, (SELECT MAX(last_seen) FROM devices d WHERE d.code = c.code) AS last_seen,
+      (SELECT COALESCE(SUM(amount), 0) FROM sales s WHERE s.code = c.code) AS paid
       FROM codes c ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY c.created_at DESC LIMIT 500`;
-    const rows = (await env.DB.prepare(sql).bind(...args).all()).results || [];
+    const rows = await qa(sql, ...args);
     return { now, codes: rows.map((r) => ({ ...r, state: statusOf(r, now) })) };
   }
 
   if (route === 'codes' && req.method === 'POST') {
     const b = await body(req);
-    const count = Math.max(1, Math.min(100, Math.floor(+b.count || 1)));
-    const days = Math.max(0, Math.min(36500, Math.floor(+b.days || 0)));
-    const maxDevices = Math.max(1, Math.min(20, Math.floor(+b.max_devices || 1)));
+    const count = int(b.count, 1, 100, 1);
+    const days = int(b.days, 0, 36500, 0);
+    const maxDevices = int(b.max_devices, 1, 20, 1);
+    const tier = TIERS.includes(b.tier) ? b.tier : 'pro';
+    const price = int(b.price, 0, 1e9, 0);
+    const pay = PAYS.includes(b.pay) ? b.pay : price ? 'other' : '';
     const plan = clip(b.plan || (days ? days + ' يوم' : 'مدى الحياة'), 40);
     const note = clip(b.note, 200);
     const made = [];
-    const stmt = env.DB.prepare('INSERT OR IGNORE INTO codes (code, plan, days, max_devices, note, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    const stmt = env.DB.prepare('INSERT OR IGNORE INTO codes (code, plan, days, max_devices, note, status, created_at, tier, price, pay) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     while (made.length < count) {
       const batch = [];
       for (let i = made.length; i < count; i++) batch.push(newCode());
-      const res = await env.DB.batch(batch.map((c) => stmt.bind(c, plan, days, maxDevices, note, 'active', now)));
+      const res = await env.DB.batch(batch.map((c) => stmt.bind(c, plan, days, maxDevices, note, 'active', now, tier, price, pay)));
       res.forEach((r, i) => r.meta && r.meta.changes && made.push(batch[i]));
     }
+    // كل كود مدفوع ينحسب بيعة
+    if (price > 0 || pay) {
+      const s = env.DB.prepare('INSERT INTO sales (at, code, amount, pay, kind, note) VALUES (?, ?, ?, ?, ?, ?)');
+      await env.DB.batch(made.map((c) => s.bind(now, c, price, pay, 'new', note)));
+    }
     await logEvent(env, made.length === 1 ? made[0] : null, null, 'create:' + made.length, ip);
-    return { ok: true, codes: made, plan, days, max_devices: maxDevices };
+    return { ok: true, codes: made, plan, days, max_devices: maxDevices, tier, price, pay };
   }
 
   if (route === 'code' && req.method === 'GET') {
     const code = normCode(url.searchParams.get('code'));
-    const row = code && (await env.DB.prepare('SELECT * FROM codes WHERE code = ?').bind(code).first());
+    const row = code && (await q1('SELECT * FROM codes WHERE code = ?', code));
     if (!row) throw new HttpError(404, 'bad_code');
-    const devices = (await env.DB.prepare('SELECT device, name, version, first_seen, last_seen FROM devices WHERE code = ? ORDER BY first_seen').bind(code).all()).results || [];
-    const log = (await env.DB.prepare('SELECT at, event, device, ip FROM log WHERE code = ? ORDER BY at DESC LIMIT 40').bind(code).all()).results || [];
-    return { now, code: { ...row, state: statusOf(row, now) }, devices, log };
+    const [devices, log, sales] = await Promise.all([
+      qa('SELECT device, name, version, first_seen, last_seen FROM devices WHERE code = ? ORDER BY first_seen', code),
+      qa('SELECT at, event, device, ip FROM log WHERE code = ? ORDER BY at DESC LIMIT 40', code),
+      qa('SELECT at, amount, pay, kind, note FROM sales WHERE code = ? ORDER BY at DESC', code),
+    ]);
+    return { now, code: { ...row, state: statusOf(row, now) }, devices, log, sales };
   }
 
   if (route === 'code' && req.method === 'POST') {
     const b = await body(req);
     const code = normCode(b.code);
-    const row = code && (await env.DB.prepare('SELECT * FROM codes WHERE code = ?').bind(code).first());
+    const row = code && (await q1('SELECT * FROM codes WHERE code = ?', code));
     if (!row) throw new HttpError(404, 'bad_code');
     const run = (sql, ...a) => env.DB.prepare(sql).bind(...a).run();
+    const sale = async (kind) => {
+      const price = int(b.price, 0, 1e9, 0);
+      const pay = PAYS.includes(b.pay) ? b.pay : price ? 'other' : '';
+      if (price > 0 || pay) await run('INSERT INTO sales (at, code, amount, pay, kind, note) VALUES (?, ?, ?, ?, ?, ?)', now, code, price, pay, kind, clip(b.saleNote || row.note, 200));
+    };
     switch (b.action) {
       case 'revoke':
         await run("UPDATE codes SET status = 'revoked' WHERE code = ?", code);
@@ -335,19 +436,26 @@ async function admin(req, env, route, url) {
         await run("UPDATE codes SET status = 'active' WHERE code = ?", code);
         break;
       case 'extend': {
-        const days = Math.max(1, Math.min(36500, Math.floor(+b.days || 0)));
+        const days = int(b.days, 1, 36500, 30);
         if (!row.activated_at) await run('UPDATE codes SET days = days + ? WHERE code = ? AND days > 0', days, code);
         else if (row.expires_at) await run('UPDATE codes SET expires_at = ? WHERE code = ?', Math.max(row.expires_at, now) + days * DAY, code);
+        await sale('renew');
         break;
       }
       case 'lifetime':
         await run("UPDATE codes SET days = 0, expires_at = NULL, plan = 'مدى الحياة' WHERE code = ?", code);
+        await sale('renew');
+        break;
+      case 'tier':
+        if (!TIERS.includes(b.tier)) throw new HttpError(400, 'bad_tier');
+        await run('UPDATE codes SET tier = ? WHERE code = ?', b.tier, code);
+        await sale('upgrade');
         break;
       case 'note':
         await run('UPDATE codes SET note = ? WHERE code = ?', clip(b.note, 200), code);
         break;
       case 'devices':
-        await run('UPDATE codes SET max_devices = ? WHERE code = ?', Math.max(1, Math.min(20, Math.floor(+b.max_devices || 1))), code);
+        await run('UPDATE codes SET max_devices = ? WHERE code = ?', int(b.max_devices, 1, 20, 1), code);
         break;
       case 'remove_device':
         await run('DELETE FROM devices WHERE code = ? AND device = ?', code, String(b.device || ''));
@@ -362,20 +470,98 @@ async function admin(req, env, route, url) {
     return { ok: true };
   }
 
-  if (route === 'settings' && req.method === 'GET') return await getSettings(env);
+  // ---------- المبيعات ----------
+  if (route === 'sales' && req.method === 'GET') {
+    const months = await qa(`SELECT ${MONTH_SQL} AS month, COALESCE(SUM(amount), 0) AS total, COUNT(*) AS n FROM sales GROUP BY month ORDER BY month DESC LIMIT 12`);
+    const month = new Date(now + 3 * 3600e3).toISOString().slice(0, 7);
+    const byPay = await qa(`SELECT pay, COALESCE(SUM(amount), 0) AS total, COUNT(*) AS n FROM sales WHERE ${MONTH_SQL} = ? GROUP BY pay ORDER BY total DESC`, month);
+    const byTier = await qa("SELECT c.tier AS tier, COUNT(*) AS n FROM codes c WHERE c.status != 'revoked' AND c.activated_at IS NOT NULL AND (c.expires_at IS NULL OR c.expires_at > ?) GROUP BY c.tier", now);
+    const recent = await qa('SELECT s.*, c.note AS customer, c.tier AS tier, c.plan AS plan FROM sales s LEFT JOIN codes c ON c.code = s.code ORDER BY s.at DESC LIMIT 200');
+    return { now, month, months, byPay, byTier, recent };
+  }
+  if (route === 'sale' && req.method === 'POST') {
+    const b = await body(req);
+    if (b.action === 'delete') await env.DB.prepare('DELETE FROM sales WHERE id = ?').bind(int(b.id, 0, 1e12)).run();
+    else throw new HttpError(400, 'bad_action');
+    return { ok: true };
+  }
+  // منو ينتهي قريب (أو انتهى قبل أيام) حتى تذكّره
+  if (route === 'expiring' && req.method === 'GET') {
+    const days = int(url.searchParams.get('days'), 1, 60, 7);
+    const rows = await qa(
+      `SELECT c.*, (SELECT MAX(last_seen) FROM devices d WHERE d.code = c.code) AS last_seen FROM codes c
+       WHERE c.status != 'revoked' AND c.expires_at IS NOT NULL AND c.expires_at > ? AND c.expires_at <= ? ORDER BY c.expires_at ASC LIMIT 200`,
+      now - 7 * DAY,
+      now + days * DAY,
+    );
+    return { now, codes: rows.map((r) => ({ ...r, state: statusOf(r, now) })) };
+  }
+
+  // ---------- تقارير الأخطاء ----------
+  if (route === 'reports' && req.method === 'GET') {
+    const rows = await qa('SELECT r.*, c.note AS customer FROM reports r LEFT JOIN codes c ON c.code = r.code ORDER BY r.at DESC LIMIT 200');
+    return { now, reports: rows };
+  }
+  if (route === 'reports' && req.method === 'POST') {
+    const b = await body(req);
+    if (b.action === 'seen') await env.DB.prepare('UPDATE reports SET seen = 1 WHERE seen = 0').run();
+    else if (b.action === 'delete') await env.DB.prepare('DELETE FROM reports WHERE id = ?').bind(int(b.id, 0, 1e12)).run();
+    else if (b.action === 'clear') await env.DB.prepare('DELETE FROM reports').run();
+    else throw new HttpError(400, 'bad_action');
+    return { ok: true };
+  }
+
+  // ---------- النسخ الاحتياطية ----------
+  if (route === 'backups' && req.method === 'GET') {
+    if (!env.BACKUPS) return { enabled: false, backups: [] };
+    const list = await env.BACKUPS.list({ prefix: 'backup-' });
+    return { enabled: true, backups: list.keys.map((k) => ({ key: k.name, ...(k.metadata || {}) })).sort((a, b) => (a.key < b.key ? 1 : -1)) };
+  }
+  if (route === 'backups' && req.method === 'POST') {
+    const key = await makeBackup(env);
+    if (!key) throw new HttpError(503, 'no_backup_store');
+    return { ok: true, key };
+  }
+  if (route === 'backup' && req.method === 'GET') {
+    const key = url.searchParams.get('key');
+    let text;
+    if (key === 'now') text = JSON.stringify(await snapshot(env));
+    else {
+      if (!env.BACKUPS || !/^backup-\d{4}-\d{2}-\d{2}$/.test(key || '')) throw new HttpError(404, 'not_found');
+      text = await env.BACKUPS.get(key);
+      if (!text) throw new HttpError(404, 'not_found');
+    }
+    const name = (key === 'now' ? 'tinystudio-' + new Date(now + 3 * 3600e3).toISOString().slice(0, 10) : 'tinystudio-' + key) + '.json';
+    return new Response(text, { headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'no-store' } });
+  }
+
+  // ---------- الإعدادات ----------
+  if (route === 'settings' && req.method === 'GET') return { ...(await getSettings(env)), features: FEATURES };
   if (route === 'settings' && req.method === 'POST') {
     const b = await body(req);
+    if (typeof b.tiers === 'string') {
+      let basic = [];
+      try {
+        basic = (JSON.parse(b.tiers).basic || []).filter((f) => FEATURES.includes(f));
+      } catch {
+        throw new HttpError(400, 'bad_tiers');
+      }
+      b.tiers = JSON.stringify({ basic });
+    }
+    if (typeof b.min_version === 'string' && b.min_version && !isVer(b.min_version)) throw new HttpError(400, 'bad_version');
     const stmts = Object.keys(DEFAULT_SETTINGS)
       .filter((k) => typeof b[k] === 'string')
       .map((k) => env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(k, clip(b[k], 2000)));
     if (stmts.length) await env.DB.batch(stmts);
-    return await getSettings(env);
+    return { ...(await getSettings(env)), features: FEATURES };
   }
 
   if (route === 'log' && req.method === 'GET') {
-    const rows = (await env.DB.prepare("SELECT at, code, device, event, ip FROM log WHERE event NOT IN ('admin_login') ORDER BY at DESC LIMIT 150").all()).results || [];
+    const rows = await qa("SELECT at, code, device, event, ip FROM log WHERE event NOT IN ('admin_login', 'report') ORDER BY at DESC LIMIT 150");
     return { now, log: rows };
   }
 
   throw new HttpError(404, 'not_found');
 }
+
+

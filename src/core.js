@@ -98,6 +98,39 @@ function paintIcons(root = document) {
 }
 paintIcons();
 
+// الباقة: الميزات المفتوحة لهذا المشترك (بنسخة التطوير أو بدون اشتراك مفروض: الكل)
+const PLAN = { enforced: false, tier: 'pro', features: null };
+const FEATURE_LABEL = {
+  advanced: 'التعديل المتقدم للعناصر', captions: 'الترجمة التلقائية', effects: 'المؤثرات وقوالب النصوص', keyframes: 'الكيفريمات',
+  mixer: 'الخلاط وخفض الموسيقى', export4k: 'تصدير 4K', queue: 'طابور التصدير', publish: 'حزمة النشر', shorts: 'صانع الشورتس', channels: 'أكثر من قناة',
+};
+const feat = (f) => !PLAN.enforced || !PLAN.features || PLAN.features.includes(f);
+// إذا الميزة مقفولة: نوضح للمستخدم شلون يفتحها ونرجع false
+function needPro(f) {
+  if (feat(f)) return true;
+  const d = $('#dlg-pro');
+  $('#pro-name').textContent = FEATURE_LABEL[f] || f;
+  $('#pro-contact').textContent = '';
+  ts.licenseInfo().then((i) => ($('#pro-contact').textContent = (i && i.contact) || '')).catch(() => {});
+  if (!d.open) d.showModal();
+  return false;
+}
+// لوحة بمكان ميزة مقفولة
+const proPanel = (f) =>
+  `<div class="pro-panel"><div class="pro-badge">PRO</div><b>${esc(FEATURE_LABEL[f] || f)}</b><p>متوفرة بالباقة الاحترافية.</p><button type="button" class="small-btn pro-more" data-pro="${f}">شلون أفتحها؟</button></div>`;
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.pro-more');
+  if (b) needPro(b.dataset.pro);
+});
+// أخطاء الواجهة تنرسل للعملية الرئيسية (هي تقرر: تسأل المستخدم أو ترسل أو تتجاهل)
+function reportUiError(message, stack) {
+  if (!message || /ResizeObserver loop|license_required|feature_locked/.test(message)) return;
+  try {
+    ts.reportError({ kind: 'ui', message: String(message).slice(0, 500), stack: String(stack || '').slice(0, 4000), ctx: `view:${typeof S !== 'undefined' && S ? S.view : ''}` });
+  } catch {}
+}
+window.addEventListener('error', (e) => reportUiError(e.message, e.error && e.error.stack));
+window.addEventListener('unhandledrejection', (e) => reportUiError(e.reason && (e.reason.message || String(e.reason)), e.reason && e.reason.stack));
 // عدد الأيام بالعربي الصحيح: يوم واحد، يومين، 3 أيام، 11 يوم
 const daysAr = (n) => (n === 1 ? 'يوم واحد' : n === 2 ? 'يومين' : n >= 3 && n <= 10 ? `${n} أيام` : `${n} يوم`);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

@@ -986,3 +986,32 @@ button.big { height: 38px; padding: 0 18px; font-size: 13.5px; }
 .ann-bar .ann-text { flex: 1; min-width: 0; color: var(--text); user-select: text; }
 .ann-bar .ann-x { height: 24px; width: 24px; padding: 0; justify-content: center; background: transparent; border-color: transparent; color: var(--muted); font-size: 17px; }
 .ann-bar .ann-x:hover { color: var(--text); background: var(--hover); }
+
+/* ================= الباقات (0.9) ================= */
+.pro-badge { display: inline-grid; place-items: center; height: 22px; padding: 0 9px; border-radius: 6px; font: 700 11px/1 "Segoe UI", sans-serif; letter-spacing: 0.8px; color: #fff; background: linear-gradient(135deg, #a46bff, #6f8bff); box-shadow: 0 4px 14px rgba(140, 100, 255, 0.35); }
+.pro-dlg { width: min(420px, 92vw); }
+.pro-wrap { padding: 26px 26px 20px; text-align: center; }
+.pro-wrap h2 { font-size: 19px; margin: 14px 0 8px; }
+.pro-wrap p { margin: 6px 0; line-height: 1.7; color: var(--text-2); }
+.pro-contact { white-space: pre-wrap; color: var(--gold) !important; user-select: text; }
+.pro-wrap .dlg-actions { justify-content: center; margin-top: 16px; }
+.pro-panel { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 34px 20px; text-align: center; color: var(--text-2); }
+.pro-panel b { font-size: 14px; color: var(--text); }
+.pro-panel p { margin: 0; font-size: 12.5px; color: var(--muted); }
+[data-feat][data-locked], .exp[data-locked] { position: relative; }
+[data-feat][data-locked]::after, .exp[data-locked]::after { content: "PRO"; position: absolute; top: -5px; inset-inline-end: -4px; font: 700 8.5px/1 "Segoe UI", sans-serif; letter-spacing: 0.5px; padding: 2px 4px; border-radius: 4px; color: #fff; background: linear-gradient(135deg, #a46bff, #6f8bff); pointer-events: none; }
+.exp[data-locked] { opacity: 0.6; }
+.tier-tag { font: 700 11px/1 "Segoe UI", sans-serif; letter-spacing: 0.8px; padding: 6px 9px; border-radius: 7px; background: var(--panel-3); color: var(--text-2); }
+.tier-tag.pro { color: #fff; background: linear-gradient(135deg, #a46bff, #6f8bff); }
+.feat-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.feat-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12px; background: var(--panel-2); border: 1px solid var(--line-2); }
+.feat-chip svg { width: 13px; height: 13px; }
+.feat-chip.on { color: var(--text); }
+.feat-chip.on svg { color: var(--green); }
+.feat-chip.off { color: var(--faint); }
+
+/* سؤال تقرير الخطأ (0.9) */
+.report-card { position: fixed; bottom: 18px; inset-inline-start: 18px; z-index: 95; width: 330px; display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 12px; background: var(--menu); border: 1px solid var(--line-3); box-shadow: 0 16px 40px var(--shadow); backdrop-filter: blur(16px); font-size: 12.5px; }
+.report-card b { font-size: 13.5px; }
+.report-card #report-msg { color: var(--text-2); max-height: 54px; overflow: hidden; direction: auto; }
+.report-card .rc-actions { display: flex; gap: 6px; margin-top: 6px; }

@@ -54,6 +54,8 @@ function defaultSettings() {
     // شكل النافذة (ينحفظ هنا حتى أول رسم يطلع صحيح بدون وميض)
     theme: 'gray',
     ui: 'classic',
+    // تقارير الأخطاء لصاحب البرنامج: ask (اسألني) | always | never
+    reportErrors: 'ask',
   };
 }
 
@@ -390,6 +392,8 @@ function registerIpc() {
     }
     delete p.apiKeyEnc;
     const channelChanged = p.channelDir !== undefined && p.channelDir !== settings.channelDir;
+    // تبديل لقناة ثانية (بعد أول قناة) يحتاج «أكثر من قناة»
+    if (channelChanged && settings.channelDir && p.channelDir) requireFeature('channels');
     settings = { ...settings, ...p };
     if (channelChanged) rememberChannel(settings.channelDir);
     saveSettings();
@@ -407,6 +411,7 @@ function registerIpc() {
   });
   // قناة جديدة: مجلد ستايل جاهز (تعليمات، خطوط، ملفات، سكلز)
   ipcMain.handle('channel:create', (_e, { parent, info }) => {
+    if (settings.channelDir) requireFeature('channels');
     const dir = channel.scaffold(parent, info);
     settings.channelDir = dir;
     rememberChannel(dir);
@@ -591,6 +596,7 @@ function registerIpc() {
   let capProc = null;
   ipcMain.handle('captions:run', (_e, opts) =>
     new Promise(async (resolve) => {
+      if (!license.has('captions')) return resolve({ ok: false, error: 'الترجمة التلقائية متوفرة بالباقة الاحترافية' });
       if (capProc) return resolve({ ok: false, error: 'ترجمة ثانية شغالة' });
       const script = extFile('captions.py');
       const env = { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' };
@@ -665,9 +671,11 @@ function registerIpc() {
   });
   ipcMain.handle('export:edit', async (_e, { edl: e, options, dir, name }) => {
     if (!current || !current.target) return { ok: false, log: 'المعاينة لسه ما جاهزة' };
+    if ((options.scale || 1) > 1 && !license.has('export4k')) return { ok: false, log: 'تصدير أكبر من 1080p متوفر بالباقة الاحترافية' };
     const ext = { h264: 'mp4', h265: 'mp4', prores: 'mov', vp9: 'webm', gif: 'gif', mp3: 'mp3', wav: 'wav', png: 'png', jpeg: 'jpg' }[options.format] || 'mp4';
     const out = path.join(dir, `${projects.safeName(name || 'episode')}.${ext}`);
     const r = await exporter.exportEdit({ target: current.target, edl: e, fonts: current.fonts || [], mediaBase: preview.base, out, options }, (p) => send('export:progress', p));
+    if (!r.ok && !r.cancelled) reportError('export', { message: `فشل التصدير (${options.format || 'h264'})`, stack: String(r.log || '').slice(-3000) }, JSON.stringify({ format: options.format, scale: options.scale, encoder: options.encoder, mode: current.target.kind }));
     return { ok: r.ok, file: out, seconds: r.seconds, cached: r.cached, chunks: r.chunks, log: r.ok ? '' : String(r.log || '').slice(-2000) };
   });
   ipcMain.handle('export:cancel', () => exporter.cancel());
@@ -694,6 +702,54 @@ function registerIpc() {
   });
 }
 
+// ---------- استرجاع بعد الطفي، وتقارير الأخطاء ----------
+// ملف «شغّال» ينحذف بالسدّة الطبيعية؛ إذا لگيناه بالتشغيل الجاي يعني البرنامج انطفى
+const lockFile = () => path.join(app.getPath('userData'), 'running.lock');
+let crashedLastRun = false;
+let rendererCrashed = false;
+let lastSession = null; // آخر حلقة ومكان المؤشر (من ملف «شغّال»)
+let runInfo = {};
+function markRunning(extra) {
+  if (extra) runInfo = { ...runInfo, ...extra };
+  try {
+    fs.writeFileSync(lockFile(), JSON.stringify({ pid: process.pid, at: Date.now(), ...runInfo }));
+  } catch {}
+}
+function readLock() {
+  try {
+    return JSON.parse(fs.readFileSync(lockFile(), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+// نشيل المسارات الشخصية (اسم المستخدم) من التقرير قبل الإرسال
+function sanitize(s) {
+  let t = String(s == null ? '' : s);
+  const home = os.homedir();
+  const user = os.userInfo().username;
+  for (const v of [home, home.replace(/\\/g, '/'), app.getPath('userData')]) if (v) t = t.split(v).join('~');
+  if (user && user.length > 2) t = t.replace(new RegExp(user.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '<user>');
+  return t.replace(/file:\/\/\/?/g, '');
+}
+const pendingReports = [];
+const recentReports = new Map();
+function reportError(kind, err, ctx) {
+  const message = sanitize((err && (err.message || err.reason)) || String(err)).slice(0, 500);
+  if (!message || /license_required|feature_locked|ResizeObserver loop/.test(message)) return;
+  const key = kind + '|' + message;
+  if (recentReports.get(key) > Date.now() - 10 * 60e3) return;
+  recentReports.set(key, Date.now());
+  const r = { kind, message, stack: sanitize((err && err.stack) || '').slice(0, 4000), ctx: sanitize(ctx || '').slice(0, 2000) };
+  const pref = settings.reportErrors || 'ask';
+  if (pref === 'never' || !license.enforced()) return;
+  if (pref === 'always') return void license.report(r);
+  pendingReports.push(r);
+  if (pendingReports.length > 5) pendingReports.shift();
+  send('report:ask', { count: pendingReports.length, message: r.message, kind });
+}
+process.on('uncaughtException', (e) => reportError('main', e));
+process.on('unhandledRejection', (e) => reportError('main', e));
+
 // ---------- شكل النافذة: لون أزرار النافذة حسب الثيم، والزجاج الحقيقي من ويندوز 11 ----------
 const CHROME = { black: ['#0b0b0c', '#c9c9d1'], gray: ['#1c1c1c', '#d2d2d2'], white: ['#e6e6e9', '#3c3c44'] };
 // الزجاج (Acrylic) يحتاج ويندوز 11 إصدار 22H2 أو أحدث
@@ -714,8 +770,13 @@ function applyChrome() {
 }
 
 // ---------- الاشتراك ----------
+// ميزة مقفولة بباقة هذا المشترك: نرفض الأمر من العملية الرئيسية (مو بس من الواجهة)
+const FEATURE_NAMES = { advanced: 'التعديل المتقدم', captions: 'الترجمة التلقائية', effects: 'المؤثرات', keyframes: 'الكيفريمات', mixer: 'الخلاط', export4k: 'تصدير 4K', queue: 'طابور التصدير', publish: 'حزمة النشر', shorts: 'صانع الشورتس', channels: 'أكثر من قناة' };
+function requireFeature(f) {
+  if (!license.has(f)) throw new Error(`feature_locked:${f}:${FEATURE_NAMES[f] || f}`);
+}
 // بدون اشتراك فعّال: تنفتح صفحة التفعيل بس، وكل أوامر البرنامج (غير التفعيل والتحديث) ترجع خطأ
-const GATE_OPEN = new Set(['win:chrome', 'license:status', 'license:activate', 'license:check', 'license:deactivate', 'license:info', 'license:continue', 'update:state', 'update:check', 'update:install', 'app:openExternal']);
+const GATE_OPEN = new Set(['app:mark', 'app:recovery', 'report:error', 'report:answer', 'win:chrome', 'license:status', 'license:activate', 'license:check', 'license:deactivate', 'license:info', 'license:continue', 'update:state', 'update:check', 'update:install', 'app:openExternal']);
 function guardIpc() {
   const raw = ipcMain.handle.bind(ipcMain);
   ipcMain.handle = (ch, fn) =>
@@ -734,6 +795,27 @@ function showPage() {
   win.loadFile(path.join(__dirname, 'src', want === 'main' ? 'index.html' : 'activate.html'));
 }
 function registerLicenseIpc() {
+  ipcMain.handle('app:recovery', () => {
+    const r = { crashed: crashedLastRun, renderer: rendererCrashed, last: rendererCrashed ? runInfo.ep || null : lastSession };
+    crashedLastRun = false;
+    rendererCrashed = false;
+    return r;
+  });
+  // الواجهة تحفظ آخر حلقة ومكان المؤشر هنا (ملف يتكتب فوراً، يبقى حتى لو البرنامج انطفى فجأة)
+  ipcMain.handle('app:mark', (_e, ep) => {
+    if (ep && typeof ep.id === 'string') markRunning({ ep: { id: ep.id.slice(0, 200), title: String(ep.title || '').slice(0, 200), frame: Math.max(0, Math.floor(+ep.frame || 0)) } });
+    else if (ep === null) markRunning({ ep: null });
+    return true;
+  });
+  ipcMain.handle('report:error', (_e, r = {}) => reportError(String(r.kind || 'ui').slice(0, 30), r, r.ctx));
+  ipcMain.handle('report:answer', (_e, { yes, always, never } = {}) => {
+    if (always) settings.reportErrors = 'always';
+    if (never) settings.reportErrors = 'never';
+    if (always || never) saveSettings();
+    const list = pendingReports.splice(0);
+    if (yes || always) for (const r of list) license.report(r);
+    return true;
+  });
   ipcMain.handle('win:chrome', (_e, { theme, ui } = {}) => {
     if (CHROME[theme]) settings.theme = theme;
     if (ui === 'classic' || ui === 'glass') settings.ui = ui;
@@ -767,6 +849,15 @@ function createWindow() {
   });
   page = null;
   showPage();
+  // الواجهة طفت (نادر): نسجّل، ونرجّعها لنفس الحلقة
+  win.webContents.on('render-process-gone', (_e, d) => {
+    if (!d || d.reason === 'clean-exit') return;
+    reportError('renderer', { message: `الواجهة طفت: ${d.reason} (${d.exitCode})` });
+    rendererCrashed = true;
+    page = null;
+    setTimeout(() => showPage(), 600);
+  });
+  win.webContents.on('unresponsive', () => reportError('hang', { message: 'الواجهة علّقت (ما ترد)' }));
   // البرنامج مصغّر: نوگف التشغيل حتى ما يشتغل المعالج على شي محد يشوفه
   win.on('minimize', () => send('win:state', { minimized: true }));
   win.on('restore', () => send('win:state', { minimized: false }));
@@ -787,6 +878,10 @@ app.whenReady().then(() => {
   // الي عنده قناة من قبل (نسخ قبل 0.6) ما يحتاج معالج البداية
   if (!settings.onboarded && settings.channelDir) (settings.onboarded = true), rememberChannel(settings.channelDir), saveSettings();
   scanChannel();
+  const prevRun = readLock();
+  crashedLastRun = !!prevRun;
+  lastSession = prevRun && prevRun.ep ? prevRun.ep : null;
+  markRunning();
   // الاشتراك: إذا انلغى أو انتهى وهو شغال، نسكّر الحلقة ونرجع لصفحة التفعيل
   license.init((st) => {
     send('license:status', st);
@@ -799,6 +894,9 @@ app.whenReady().then(() => {
   updater.init(send, () => settings);
 });
 app.on('before-quit', () => {
+  try {
+    fs.rmSync(lockFile(), { force: true });
+  } catch {}
   updater.stop();
   closeEpisode();
   engine.shutdown();

@@ -78,7 +78,7 @@
             <button class="ptab" data-stab="claude">Claude <span class="dot-new hidden" id="claude-new"></span></button>
             <button class="ptab" data-stab="layers">الطبقات</button>
             <button class="ptab" data-stab="history">السجل</button>
-            <button class="ptab" data-stab="mixer">الصوت</button>
+            <button class="ptab" data-stab="mixer" data-feat="mixer">الصوت</button>
           </div>
           <div class="pbody" id="side-inspector"><div id="inspector" class="inspector"></div></div>
           <div class="pbody chatbody hidden" id="side-claude">
@@ -102,7 +102,7 @@
             <span class="adv-badge hidden" id="adv-badge"><b>تعديل متقدم</b><span id="adv-ref" class="mono"></span><button class="small-btn" id="adv-exit">خروج (Esc)</button></span>
             <div class="spacer"></div>
             <span class="build-badge hidden" id="build-badge"><span class="mini-spin"></span>يحدّث…</span>
-            <button class="vtool" id="btn-elmode" data-icon="target" data-act-id="advanced"><span>تعديل متقدم</span></button>
+            <button class="vtool" id="btn-elmode" data-icon="target" data-act-id="advanced" data-feat="advanced"><span>تعديل متقدم</span></button>
             <select id="mon-zoom" title="زوم الشاشة"><option value="fit">ملاءمة</option><option value="0.25">25%</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option></select>
             <select id="mon-quality" title="جودة المعاينة: الأقل أخف على الجهاز (التصدير دائماً بالجودة الكاملة)"><option value="1">كاملة</option><option value="0.5">نص</option><option value="0.25">ربع</option></select>
             <button class="icon-btn sm" id="btn-guides" data-icon="grid" title="خطوط الإرشاد والأثلاث"></button>
@@ -157,7 +157,7 @@
             <button class="ptab active" data-tab="media">الوسائط</button>
             <button class="ptab" data-tab="elements">عناصر</button>
             <button class="ptab" data-tab="transitions">انتقالات</button>
-            <button class="ptab" data-tab="effects">مؤثرات</button>
+            <button class="ptab" data-tab="effects" data-feat="effects">مؤثرات</button>
             <button class="ptab" data-tab="shots">اللقطات</button>
             <button class="ptab" data-tab="progress" id="ptab-progress">التقدم</button>
           </div>
@@ -389,6 +389,7 @@
           <label class="check"><input type="checkbox" id="st-eco" /> وضع توفير الطاقة <small class="muted">(يطفي التضبيب والحركات، وينزّل جودة المعاينة لنص. ينفع للابتوب)</small></label>
           <div class="field"><span>اختصارات الكيبورد</span><div class="path-row"><span id="st-keys">أدوبي بريمير</span><button type="button" id="st-keys-edit" data-icon="settings">تعديل الاختصارات</button></div></div>
           <label class="check"><input type="checkbox" id="st-autoupdate" checked /> أفحص التحديثات وأنزّلها تلقائياً</label>
+          <div class="field"><span>تقارير الأخطاء لصاحب البرنامج</span><select id="st-reports"><option value="ask">اسألني كل مرة</option><option value="always">أرسلها تلقائياً</option><option value="never">لا ترسل</option></select><small class="muted">إذا صار خطأ، يوصل تقرير قصير (بدون ملفاتك ولا اسمك) حتى ينصلح بالتحديث الجاي.</small></div>
           <div class="field"><span>مجلد TinyStudio</span><div class="path-row"><code id="st-root">—</code><button type="button" id="st-pick-root" data-icon="folder">اختيار</button></div><small class="muted">هنا تنحفظ جلسات Claude ومحرك Remotion، وحلقات «بدون قناة».</small></div>
         </section>
 
@@ -442,6 +443,26 @@
 
         <div class="dlg-actions st-foot"><button type="button" class="primary" id="st-save">حفظ</button><button type="button" class="ghost" id="st-cancel">إغلاق</button></div>
       </div>
+    </div>
+  </dialog>
+
+  <!-- سؤال إرسال تقرير خطأ -->
+  <div class="report-card hidden" id="report-card">
+    <b>صار خطأ بالبرنامج</b>
+    <span id="report-msg"></span>
+    <span class="muted small">ترسل تقرير قصير لصاحب البرنامج حتى يصلحه؟ ما ينرسل أي ملف من ملفاتك.</span>
+    <div class="rc-actions"><button type="button" class="primary small-btn" id="rep-yes">إرسال</button><button type="button" class="small-btn" id="rep-always">إرسال دائماً</button><button type="button" class="ghost small-btn" id="rep-no">لا</button></div>
+  </div>
+
+  <!-- ميزة بالباقة الاحترافية -->
+  <dialog id="dlg-pro" class="pro-dlg">
+    <div class="pro-wrap">
+      <div class="pro-badge">PRO</div>
+      <h2>ميزة احترافية</h2>
+      <p>«<b id="pro-name"></b>» متوفرة بالباقة الاحترافية. باقتك هسه: <b>عادية</b>.</p>
+      <p class="muted small">للترقية تواصل ويه صاحب البرنامج. نفس الكود يترقّى، وما تحتاج تفعّل من جديد.</p>
+      <p class="pro-contact" id="pro-contact"></p>
+      <div class="dlg-actions"><button type="button" class="primary" id="pro-details">تفاصيل اشتراكي</button><button type="button" class="ghost" id="pro-close">إغلاق</button></div>
     </div>
   </dialog>
 
