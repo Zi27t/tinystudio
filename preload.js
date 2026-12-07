@@ -10,6 +10,7 @@ const on = (ch, fn) => {
 
 contextBridge.exposeInMainWorld('ts', {
   appState: () => invoke('app:state'),
+  setClaudeModel: (o) => invoke('claude:model', o),
   legal: (name) => invoke('app:legal', name),
   autoprodState: () => invoke('autoprod:state'),
   autoprodAdd: (ids) => invoke('autoprod:add', ids),

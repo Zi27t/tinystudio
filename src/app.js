@@ -307,7 +307,9 @@ async function openEpisode(id, extra = {}) {
   $('#player').src = 'about:blank';
   setOverlay(data.mode === 'studio' && id.startsWith('new-') ? 'المعاينة تظهر أول ما Claude يجهّز كود الحلقة ويسجّله بالمحرك.' : 'تجهيز المعاينة…', !id.startsWith('new-'));
   $('#feed').innerHTML = '';
+  if (typeof chatReset === 'function') chatReset(data);
   if (data.log.length) data.log.forEach(addFeed);
+  if (typeof chatAfterReplay === 'function') chatAfterReplay();
   else $('#feed').innerHTML = `<div class="feed-empty">${data.mode === 'studio' ? 'هنا تشوف شغل Claude داخل استوديو القناة. اضغط «كمّل» حتى يكمّل الحلقة، أو اكتب ملاحظة على أي مقطع.' : 'اضغط «ابدأ الإنتاج» حتى يقرأ Claude التعليمات والسكربت ويكتب خطة اللقطات.'}</div>`;
   $('#feed').scrollTop = $('#feed').scrollHeight;
   show($('#ptab-progress'), data.mode === 'studio');
@@ -768,7 +770,7 @@ async function openSettings() {
   $('#st-model').value = s.model;
   $('#st-effort').value = s.effort;
   $('#st-approve').checked = s.approvePlan !== false;
-  $('#st-tokensaver').checked = s.tokenSaver !== false;
+  $('#st-ctxmode').value = s.ctxMode === 'saver' ? 'saver' : '1m';
   $('#st-useskills').checked = !!s.useUserSkills;
   $('#st-skills-box').style.opacity = s.useUserSkills ? '1' : '0.45';
   $('#st-apikey').value = '';
@@ -827,7 +829,7 @@ $('#st-theme').onclick = (e) => {
 $('#st-keys-edit').onclick = () => ($('#dlg-settings').close(), openKeyEditor());
 $('#st-save').onclick = async () => {
   const prev = { root: S.settings.projectsRoot, channel: S.settings.channelDir };
-  const patch = { channelDir: draft.channelDir, projectsRoot: draft.projectsRoot, model: $('#st-model').value, effort: $('#st-effort').value, approvePlan: $('#st-approve').checked, tokenSaver: $('#st-tokensaver').checked, useUserSkills: $('#st-useskills').checked, skills: draft.skills };
+  const patch = { channelDir: draft.channelDir, projectsRoot: draft.projectsRoot, model: $('#st-model').value, effort: $('#st-effort').value, approvePlan: $('#st-approve').checked, ctxMode: $('#st-ctxmode').value, useUserSkills: $('#st-useskills').checked, skills: draft.skills };
   const key = $('#st-apikey').value.trim();
   if (key) patch.apiKey = key;
   else if (draft.clearKey) patch.apiKey = '';

@@ -71,6 +71,8 @@ function defaultSettings() {
     // شكل النافذة (ينحفظ هنا حتى أول رسم يطلع صحيح بدون وميض)
     theme: 'gray',
     ui: 'classic',
+    // نافذة سياق Claude: 1m (التلخيص بس لما تمتلي) | saver (يلخّص عند 140 ألف)
+    ctxMode: '1m',
     // تقارير الأخطاء لصاحب البرنامج: ask (اسألني) | always | never
     reportErrors: 'ask',
     // إحصائيات الاستخدام (التوكنز والميزات) لصاحب البرنامج، ويه التحقق الدوري
@@ -224,7 +226,7 @@ function makeSession(opts) {
         addUsage({ ...e.turnUsage, msgs: 1 });
         setTimeout(() => claudeLimits(true).catch(() => {}), 1500);
       }
-      appendLog(e);
+      if (!e.transient) appendLog(e);
       send('claude:event', e);
       apObserve(s, e);
     },
@@ -318,8 +320,8 @@ function apStart(job) {
       onEvent: (e) => {
         if (e.type === 'result' && e.turnUsage) addUsage({ ...e.turnUsage, msgs: 1 });
         const ui = current && current.session === session;
-        if (ui) appendLog(e), send('claude:event', e);
-        else apLog(job, e);
+        if (ui) !e.transient && appendLog(e), send('claude:event', e);
+        else if (!e.transient) apLog(job, e);
         apObserve(session, e);
       },
       onState: (st) => {
@@ -984,6 +986,14 @@ function registerIpc() {
     return true;
   });
   ipcMain.handle('claude:interrupt', () => current && current.session.interrupt());
+  // الموديل والتفكير من شريط الكتابة: ينحفظ، والموديل يتبدل بالجلسة الشغالة فوراً
+  ipcMain.handle('claude:model', async (_e, { model, effort }) => {
+    if (model) settings.model = String(model);
+    if (effort) settings.effort = String(effort);
+    saveSettings();
+    if (model && current && current.session && current.session.setModel) await current.session.setModel(settings.model);
+    return { model: settings.model, effort: settings.effort };
+  });
 
   // ---------- طبقة المونتاج ----------
   ipcMain.handle('edl:load', (_e, { base, fps, width, height }) => {

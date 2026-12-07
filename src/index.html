@@ -89,11 +89,17 @@
           </div>
           <div class="pbody" id="side-inspector"><div id="inspector" class="inspector"></div></div>
           <div class="pbody chatbody hidden" id="side-claude">
-            <div id="feed" class="feed"></div>
-            <div class="composer">
+            <div class="cc-head"><span class="cc-brand"><span class="cc-star">✻</span>Claude</span><div class="spacer"></div><div class="cc-ctx" id="cc-ctx"><span id="cc-ctx-txt"></span><span class="cc-ctx-bar"><i id="cc-ctx-fill"></i></span></div></div>
+            <div id="feed" class="feed cc-feed"></div>
+            <div class="cc-plan hidden" id="cc-plan"><button type="button" class="cc-plan-head" id="cc-plan-head"><span class="cc-plan-title">خطة العمل</span><span class="cc-plan-n" id="cc-plan-n"></span><span class="cc-plan-cur" id="cc-plan-cur"></span><span class="chev">‹</span></button><ol class="cc-plan-list" id="cc-plan-list"></ol></div>
+            <div class="cc-status hidden" id="cc-status"><span class="cc-spin" id="cc-spin">✻</span><span class="cc-st-txt" id="cc-st-txt"></span><span class="cc-st-meta" id="cc-st-meta"></span><button type="button" class="cc-stop" id="cc-stop">إيقاف <kbd>Esc</kbd></button></div>
+            <div class="composer cc-composer">
               <div class="chips" id="chips"></div>
               <div class="target" id="target"><span id="target-text">رسالة لـ Claude</span><button class="x hidden" id="target-clear">×</button></div>
-              <div class="input-wrap"><textarea id="note" rows="2" placeholder="اكتب ملاحظتك… (Ctrl+Enter)"></textarea><button class="send" id="btn-send" data-icon="send" title="إرسال"></button></div>
+              <div class="cc-box">
+                <textarea id="note" rows="2" placeholder="اكتب لـ Claude… (Ctrl+Enter للإرسال)"></textarea>
+                <div class="cc-bar"><select id="cc-model" title="الموديل"></select><select id="cc-effort" title="مستوى التفكير"></select><div class="spacer"></div><button class="send" id="btn-send" data-icon="send" title="إرسال (Ctrl+Enter)"></button></div>
+              </div>
             </div>
           </div>
           <div class="pbody hidden" id="side-layers"><div id="layers" class="layers"></div></div>
@@ -427,7 +433,7 @@
             <label class="field"><span>الموديل</span><select id="st-model"><option value="claude-opus-5-5">Opus 5.5: أفضل جودة</option><option value="claude-sonnet-5-5">Sonnet 5.5: أسرع وأوفر</option><option value="claude-haiku-5-5">Haiku 5.5: الأوفر</option><option value="claude-fable-5-2">Fable 5.2: الأقوى والأغلى</option></select></label>
             <label class="field"><span>مستوى التفكير</span><select id="st-effort"><option value="low">منخفض (أوفر)</option><option value="medium">متوسط</option><option value="high">عالي</option><option value="xhigh">عالي جداً</option><option value="max">أقصى (أبطأ وأغلى)</option></select></label>
           </div>
-          <label class="check"><input type="checkbox" id="st-tokensaver" checked /> توفير التوكنز: Claude يلخّص المحادثة تلقائياً لما تكبر (الشغل محفوظ بالملفات، فالجودة نفسها)</label>
+          <label class="field"><span>نافذة السياق</span><select id="st-ctxmode"><option value="1m">مليون توكن: Claude يتذكر كل المحادثة، ويلخّص بس لما تمتلي</option><option value="saver">موفّر: يلخّص عند 140 ألف (أوفر للحدود، والشغل محفوظ بالملفات)</option></select></label>
           <label class="check"><input type="checkbox" id="st-approve" /> بحلقات قنوات الستايل: أراجع خطة اللقطات قبل البناء</label>
           <label class="check"><input type="checkbox" id="st-useskills" /> أضيف سكلز عامة من Claude Code مالتي (سكلز القناة تنضاف تلقائياً)</label>
           <div class="field" id="st-skills-box"><span class="row">السكلز العامة <em id="st-skills-count"></em></span><input id="st-skills-search" placeholder="بحث…" /><div class="skills-list" id="st-skills"></div></div>
@@ -713,6 +719,7 @@
   <script src="app.js"></script>
   <script src="setup.js"></script>
   <script src="production.js"></script>
+  <script src="chat.js"></script>
   <script src="share.js"></script>
   <script src="sounds.js"></script>
   <script src="brand.js"></script>
