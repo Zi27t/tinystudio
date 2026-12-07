@@ -276,6 +276,7 @@ $('#np-create').onclick = async () => {
       const format = document.querySelector('input[name="np-format"]:checked').value;
       const fps = +document.querySelector('input[name="np-fps"]:checked').value;
       const res = await ts.createEpisode({ title, script, brief, voFiles: np.vo, assetFiles: np.assets, format, fps });
+      T('episode_new');
       $('#dlg-new').close();
       await openEpisode(res.id);
     }

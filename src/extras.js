@@ -222,6 +222,7 @@ const CLIP_FX = {
 const fxDefaults = (id) => Object.fromEntries(CLIP_FX[id].params.map((p) => [p[0], p[2] === 'color' || p[2] === 'bool' ? p[3] : p[5]]));
 function applyClipFx(c, id) {
   if (!needPro('effects')) return;
+  T('effects');
   if (!c || c.type === 'audio') return toast('المؤثرات للمقاطع المرئية', true);
   edit(() => {
     c.fx = c.fx || {};
@@ -384,6 +385,7 @@ $('#bk-close').onclick = () => $('#dlg-backups').close();
 // ================= الترجمة التلقائية =================
 function openCaptions() {
   if (!E.edl || !needPro('captions')) return;
+  T('captions');
   const auds = E.edl.clips.filter((c) => c.type === 'audio' && c.src);
   if (!auds.length) return toast('ما في صوت بالتايملاين', true);
   $('#cap-src').innerHTML = auds.map((c) => `<option value="${esc(c.id)}">${esc(c.track)} · ${esc(clipLabel(c))} (${fmtTC(c.dur, P.fps)})</option>`).join('');

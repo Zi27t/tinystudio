@@ -26,6 +26,7 @@ function exportOptionsFromDialog() {
 
 async function addToQueue() {
   if (!needPro('queue')) return;
+  T('queue');
   if ($('#ex-format').value === 'png') return toast('الطابور للفيديو والصوت', true);
   clearTimeout(saveTimer);
   await ts.saveEdl(E.edl);

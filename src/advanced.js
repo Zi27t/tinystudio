@@ -11,6 +11,7 @@ function curShotClip() {
 }
 function enterAdvanced(c) {
   if (!needPro('advanced')) return;
+  if (c && c.type === 'shot') T('advanced');
   if (!c || c.type !== 'shot') return toast('حط المؤشر على لقطة من الكود أول', true);
   ADV.on = true;
   ADV.ref = c.ref;

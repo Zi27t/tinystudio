@@ -59,6 +59,8 @@ function defaultSettings() {
     ui: 'classic',
     // تقارير الأخطاء لصاحب البرنامج: ask (اسألني) | always | never
     reportErrors: 'ask',
+    // إحصائيات الاستخدام (التوكنز والميزات) لصاحب البرنامج، ويه التحقق الدوري
+    shareStats: true,
   };
 }
 
@@ -203,6 +205,10 @@ function makeSession(opts) {
     channel: profile,
     onEvent: (e) => {
       if (e.type === 'slug') return bindSlug(e.slug);
+      if (e.type === 'result' && e.turnUsage) {
+        addUsage({ ...e.turnUsage, msgs: 1 });
+        setTimeout(() => claudeLimits(true).catch(() => {}), 1500);
+      }
       appendLog(e);
       send('claude:event', e);
     },
@@ -705,6 +711,8 @@ function registerIpc() {
     const system = 'You write YouTube publishing material in Arabic for a video creator. Output exactly one JSON object and nothing else.';
     const prompt = `Episode data (JSON):\n${JSON.stringify(ctx)}\n\nReturn JSON with these keys:\n- "titles": 3 Arabic titles, each at most 70 characters, curious and honest (no false clickbait), different angles.\n- "description": an Arabic description of 2 to 4 short paragraphs, then one line inviting to subscribe. Do not include chapters or hashtags.\n- "tags": 12 to 18 tags (Arabic and English keywords, no #).\n- "hashtags": 3 Arabic or English hashtags with #.\n- "chapters": [{"t": seconds, "title": Arabic, at most 40 characters}] that follow the episode's parts: the first t is 0, at least 3 chapters, each at least 12 seconds after the previous one, none after ${Math.max(0, Math.round((duration || 0) - 10))}.\n- "thumbs": 3 items [{"t": seconds of a strong visual moment, "text": 2 to 4 punchy Arabic words for a thumbnail, "accent": one word from text to highlight}], at different moments.`;
     const r = await aiquick.askJson({ system, prompt, settings: runtimeSettings(), effort: 'medium' });
+    addUsage({ tin: r.usage.input, tout: r.usage.output });
+    track('publish');
     return { ...r.data, usage: r.usage };
   });
   // صور لقطات الحلقة بدقة الصورة المصغّرة (تجهيز واحد للمشروع لكل الصور)
@@ -763,7 +771,9 @@ function registerIpc() {
     if (!lines.length) lines = (shots || []).filter((s) => s.text).map((s) => ({ start: s.t, end: s.t + s.dur, text: s.text }));
     if (!lines.length) throw new Error(note || 'ما لگيت كلام بالحلقة: ضيف صوت تعليق بالتايملاين أو نص للقطات');
     send('shorts:progress', { msg: 'Claude يختار أقوى المقاطع…' });
+    track('shorts');
     const r = await shorts.pick({ lines, words, shots, title: current.title, count: Math.max(1, Math.min(5, +count || 3)), length: Math.max(15, Math.min(90, +length || 30)), duration: +duration || 0, settings: runtimeSettings() });
+    if (r.usage) addUsage({ tin: r.usage.input, tout: r.usage.output });
     return { shorts: r.shorts, words, usage: r.usage, note, transcribed: !!words.length };
   });
   ipcMain.handle('shorts:create', async (_e, { segments, words, clips, captions, fps }) => {
@@ -889,6 +899,89 @@ function reportError(kind, err, ctx) {
 process.on('uncaughtException', (e) => reportError('main', e));
 process.on('unhandledRejection', (e) => reportError('main', e));
 
+// ---------- إحصائيات الاستخدام ----------
+// تتجمع هنا (توكنز Claude، رسائل، استعمال الميزات) وتنرسل ويه التحقق الدوري للاشتراك
+const usageFile = () => path.join(app.getPath('userData'), 'usage-pending.json');
+let usagePending = null;
+function usageLoad() {
+  if (usagePending) return usagePending;
+  try {
+    usagePending = JSON.parse(fs.readFileSync(usageFile(), 'utf8'));
+  } catch {
+    usagePending = { tin: 0, tout: 0, cr: 0, cw: 0, cost: 0, msgs: 0, features: {} };
+  }
+  return usagePending;
+}
+let usageTimer = null;
+function usageSave() {
+  clearTimeout(usageTimer);
+  usageTimer = setTimeout(() => {
+    try {
+      fs.writeFileSync(usageFile(), JSON.stringify(usagePending));
+    } catch {}
+  }, 1500);
+}
+function addUsage(u = {}) {
+  const p = usageLoad();
+  for (const k of ['tin', 'tout', 'cr', 'cw', 'cost', 'msgs']) p[k] = (p[k] || 0) + (+u[k] || 0);
+  usageSave();
+}
+function track(name, n = 1) {
+  if (!/^[a-z0-9_:-]{1,30}$/i.test(String(name))) return;
+  const p = usageLoad();
+  p.features[name] = (p.features[name] || 0) + n;
+  usageSave();
+}
+license.setUsageHook(
+  () => ({ share: settings.shareStats !== false, usage: JSON.parse(JSON.stringify(usageLoad())) }),
+  (sent) => {
+    // نطرح الي وصل بس (حتى الي تجمّع أثناء الإرسال يبقى)
+    const p = usageLoad();
+    for (const k of ['tin', 'tout', 'cr', 'cw', 'cost', 'msgs']) p[k] = Math.max(0, (p[k] || 0) - (sent[k] || 0));
+    for (const [k, v] of Object.entries(sent.features || {})) p.features[k] = Math.max(0, (p.features[k] || 0) - v) || undefined;
+    p.features = JSON.parse(JSON.stringify(p.features));
+    usageSave();
+  },
+);
+
+// ---------- حدود استخدام Claude (الجلسة 5 ساعات، والأسبوع) ----------
+// أمر /usage مال Claude Code: يرجّع النسب بدون ما يستهلك توكنز
+let limitsCache = null;
+let limitsAt = 0;
+let limitsBusy = null;
+function parseLimits(text) {
+  const t = String(text || '');
+  const out = { api: /API/i.test(t.split('\n')[0] || '') && !/subscription/i.test(t), session: null, week: null, models: [], raw: t.slice(0, 600) };
+  for (const line of t.split(/\r?\n/)) {
+    const m = /^\s*Current (session|week(?: \(([^)]+)\))?):\s*(\d+)% used(?:\s*·\s*resets (.+?))?\s*$/i.exec(line);
+    if (!m) continue;
+    const item = { pct: +m[3], resets: (m[4] || '').replace(/\s*\([^)]*\)\s*$/, '').trim() };
+    if (/^session/i.test(m[1])) out.session = item;
+    else if (!m[2] || /all models/i.test(m[2])) out.week = item;
+    else out.models.push({ name: m[2], ...item });
+  }
+  return out;
+}
+async function claudeLimits(force) {
+  if (!force && limitsCache && Date.now() - limitsAt < 60e3) return limitsCache;
+  if (limitsBusy) return limitsBusy;
+  limitsBusy = (async () => {
+    const { loadSdk, authEnv } = require('./lib/claude');
+    const { query } = await loadSdk();
+    let text = '';
+    const q = query({ prompt: '/usage', options: { cwd: os.tmpdir(), tools: [], settingSources: [], maxTurns: 1, persistSession: false, env: authEnv(runtimeSettings()), pathToClaudeCodeExecutable: require('./lib/env').resolveClaudeExecutable(), stderr: () => {} } });
+    for await (const m of q) {
+      if (m.type === 'result' && typeof m.result === 'string') text = m.result;
+      else if (m.type === 'assistant' && m.message && Array.isArray(m.message.content)) for (const b of m.message.content) if (b.type === 'text') text += b.text;
+    }
+    limitsCache = { ...parseLimits(text), at: Date.now() };
+    limitsAt = Date.now();
+    send('claude:limits', limitsCache);
+    return limitsCache;
+  })().finally(() => (limitsBusy = null));
+  return limitsBusy;
+}
+
 // ---------- تنبيهات ويندوز (التصدير والطابور) ----------
 function notify(title, body, file) {
   try {
@@ -926,7 +1019,7 @@ function requireFeature(f) {
   if (!license.has(f)) throw new Error(`feature_locked:${f}:${FEATURE_NAMES[f] || f}`);
 }
 // بدون اشتراك فعّال: تنفتح صفحة التفعيل بس، وكل أوامر البرنامج (غير التفعيل والتحديث) ترجع خطأ
-const GATE_OPEN = new Set(['app:mark', 'app:recovery', 'report:error', 'report:answer', 'win:chrome', 'license:status', 'license:activate', 'license:check', 'license:deactivate', 'license:info', 'license:continue', 'update:state', 'update:check', 'update:install', 'app:openExternal']);
+const GATE_OPEN = new Set(['usage:track', 'app:mark', 'app:recovery', 'report:error', 'report:answer', 'win:chrome', 'license:status', 'license:activate', 'license:check', 'license:deactivate', 'license:info', 'license:continue', 'update:state', 'update:check', 'update:install', 'app:openExternal']);
 function guardIpc() {
   const raw = ipcMain.handle.bind(ipcMain);
   ipcMain.handle = (ch, fn) =>
@@ -975,7 +1068,9 @@ function registerLicenseIpc() {
     return { glassNative: glassNative() };
   });
   ipcMain.handle('license:status', () => license.status());
-  ipcMain.handle('license:activate', (_e, code) => license.activate(code));
+  ipcMain.handle('license:activate', (_e, code, ref) => license.activate(code, ref));
+  ipcMain.handle('usage:track', (_e, name) => track(name));
+  ipcMain.handle('claude:limits', (_e, force) => claudeLimits(force).catch((e) => ({ error: String(e.message || e).slice(0, 200) })));
   ipcMain.handle('license:check', () => license.check());
   ipcMain.handle('license:deactivate', () => license.deactivate());
   ipcMain.handle('license:info', () => license.info());
@@ -1041,6 +1136,7 @@ app.whenReady().then(() => {
   // الي عنده قناة من قبل (نسخ قبل 0.6) ما يحتاج معالج البداية
   if (!settings.onboarded && settings.channelDir) (settings.onboarded = true), rememberChannel(settings.channelDir), saveSettings();
   scanChannel();
+  track('open');
   const prevRun = readLock();
   crashedLastRun = !!prevRun;
   lastSession = prevRun && prevRun.ep ? prevRun.ep : null;

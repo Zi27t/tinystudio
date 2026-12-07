@@ -115,6 +115,12 @@ function needPro(f) {
   if (!d.open) d.showModal();
   return false;
 }
+// إحصائيات: كم مرة تُستعمل كل ميزة (تنرسل ويه التحقق الدوري إذا المستخدم موافق)
+const T = (name) => {
+  try {
+    ts.track(name);
+  } catch {}
+};
 // لوحة بمكان ميزة مقفولة
 const proPanel = (f) =>
   `<div class="pro-panel"><div class="pro-badge">PRO</div><b>${esc(FEATURE_LABEL[f] || f)}</b><p>متوفرة بالباقة الاحترافية.</p><button type="button" class="small-btn pro-more" data-pro="${f}">شلون أفتحها؟</button></div>`;

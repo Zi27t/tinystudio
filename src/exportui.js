@@ -183,6 +183,7 @@ $('#ex-start').onclick = async () => {
   const name = $('#ex-name').value.trim() || 'episode';
   clearTimeout(saveTimer);
   await ts.saveEdl(E.edl);
+  T('export');
   EX.running = true;
   EX.result = null;
   EX.last = null;

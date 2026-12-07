@@ -1163,3 +1163,21 @@ button.big { height: 38px; padding: 0 18px; font-size: 13.5px; }
 .sh-made b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sh-mic { color: var(--gold); display: inline-flex; }
 :root[data-accent="gold"][data-theme="white"] { --gold: #d0902f; --gold-2: #dda047; --gold-soft: rgba(208, 144, 47, 0.14); }
+
+/* حدود Claude والدعوات (1.0) */
+.limits-card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line-2); }
+.lim-head { display: flex; align-items: center; justify-content: space-between; }
+.lim-row { display: flex; flex-direction: column; gap: 6px; }
+.lim-top { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
+.lim-top span { color: var(--muted); }
+.lim-bar { height: 7px; border-radius: 4px; background: var(--panel-3); overflow: hidden; }
+.lim-bar i { display: block; height: 100%; border-radius: 4px; transition: width 0.4s; }
+.limits-mini { height: 22px; padding: 0 9px; gap: 6px; font-size: 11px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line-2); color: var(--text-2); }
+.limits-mini .dot { width: 7px; height: 7px; border-radius: 50%; }
+.ref-card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 12px; background: linear-gradient(135deg, var(--gold-soft), transparent 65%), var(--panel-2); border: 1px solid var(--line-2); }
+.ref-top { display: flex; gap: 12px; align-items: center; }
+.ref-top b { display: block; font-size: 14px; }
+.ref-top span { font-size: 12.5px; color: var(--text-2); }
+.ref-ic { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--gold-soft); color: var(--gold); flex: none; }
+.ref-row { display: flex; gap: 8px; align-items: center; }
+.ref-code { font-size: 17px; font-weight: 700; letter-spacing: 1.5px; padding: 6px 12px; border-radius: 8px; background: var(--field); direction: ltr; color: var(--gold); }

@@ -185,6 +185,7 @@ function selectSettingsTab(name) {
   if (name === 'env') renderEnv($('#st-env'));
   if (name === 'updates') ts.updateState().then((u) => ((UPD = u), paintUpdates()));
   if (name === 'license') ts.licenseStatus().then((l) => ((LIC = l), paintLicense()));
+  if (name === 'claude') loadLimits(false);
 }
 $('#st-tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-st]');
@@ -222,11 +223,12 @@ openSettings = async function (tab) {
   $('#st-ver').textContent = `النسخة ${S.version || ''}`;
   $('#st-autoupdate').checked = S.settings.autoUpdate !== false;
   $('#st-reports').value = S.settings.reportErrors || 'ask';
+  $('#st-stats').checked = S.settings.shareStats !== false;
   fillChannelTab();
   selectSettingsTab(typeof tab === 'string' ? tab : 'general');
 };
 $('#st-save').addEventListener('click', async () => {
-  await ts.setSettings({ autoUpdate: $('#st-autoupdate').checked, reportErrors: $('#st-reports').value });
+  await ts.setSettings({ autoUpdate: $('#st-autoupdate').checked, reportErrors: $('#st-reports').value, shareStats: $('#st-stats').checked });
   if (S.mode === 'style' && S.channel) {
     const cfg = S.channel.config || {};
     const next = { name: $('#st-ch-name').value.trim() || S.channel.title, format: $('#st-ch-format').value, fps: +$('#st-ch-fps').value, description: $('#st-ch-desc').value.trim() };
@@ -368,6 +370,9 @@ function paintLicense() {
     .join('');
   box.innerHTML = `<div class="upd-card${l.daysLeft != null && l.daysLeft <= 3 ? ' warn' : ''}"><img src="assets/icon-64.png" alt="" /><div><b>الباقة ${pro ? 'الاحترافية' : 'العادية'} · ${esc(l.plan || '')}</b><span>${until}</span></div><span class="tier-tag ${pro ? 'pro' : ''}">${pro ? 'PRO' : 'BASIC'}</span></div>
     <div class="feat-list">${feats}</div>
+    ${l.ref && l.ref.code ? `<div class="ref-card"><div class="ref-top"><span class="ref-ic">${icon('sparkle')}</span><div><b>ادعُ أصدقائك وخذ أيام مجانية</b><span>كل صديق يشترك بكود دعوتك تاخذ ${daysAr(l.ref.get || 0)}، وهو ياخذ ${daysAr(l.ref.give || 0)} هدية.</span></div></div>
+      <div class="ref-row"><code class="ref-code">${esc(l.ref.code)}</code><button type="button" class="small-btn" id="ref-copy">نسخ الكود</button><button type="button" class="small-btn primary" id="ref-link">نسخ رابط الدعوة</button></div>
+      <div class="muted small">${l.ref.count ? `دعيت ${l.ref.count} ${l.ref.count === 1 ? 'صديق' : 'أصدقاء'} وأخذت ${daysAr(l.ref.days || 0)} لحد هسه.` : 'لحد هسه محد اشترك بدعوتك.'}</div></div>` : ''}
     <div class="lic-grid">
       <div><span>الكود</span><code>${esc(l.masked)}</code></div>
       <div><span>هذا الجهاز</span>${esc(l.device)} · <code>${esc(l.machine)}</code></div>
@@ -376,6 +381,14 @@ function paintLicense() {
     <div class="ins-actions"><button id="lic-check">${icon('refresh')}تحقق هسه</button><button class="ghost" id="lic-off">${icon('unlock')}شيل الاشتراك من هذا الجهاز</button></div>
     <p class="muted small">الاشتراك مربوط بهذا الجهاز. إذا راح تغيّر حاسبتك أو تنصّب ويندوز من جديد، شيله من هنا أول حتى تگدر تفعّله على الجديدة.</p>`;
   paintIcons(box);
+  const rc = $('#ref-copy');
+  if (rc) rc.onclick = () => navigator.clipboard.writeText(l.ref.code).then(() => toast('تم نسخ كود الدعوة'));
+  const rl = $('#ref-link');
+  if (rl)
+    rl.onclick = () =>
+      navigator.clipboard
+        .writeText(`جرّب TinyStudio، استوديو مونتاج يبني الحلقات بالذكاء الاصطناعي. اشترك بكود دعوتي ${l.ref.code} وتاخذ ${daysAr(l.ref.give || 0)} هدية:\n${l.inviteBase}${l.ref.code}`)
+        .then(() => toast('تم نسخ رسالة الدعوة ويه الرابط'));
   $('#lic-check').onclick = async (e) => {
     e.currentTarget.disabled = true;
     LIC = await ts.licenseCheck();
@@ -388,6 +401,59 @@ function paintLicense() {
     if (r.result === 'error') toast(r.error === 'network' ? 'لازم نت حتى تشيل الاشتراك' : 'ما گدرت أشيل الاشتراك', true);
   };
 }
+// ---------- حدود استخدام Claude ----------
+const AR_MONTHS = { jan: 'كانون الثاني', feb: 'شباط', mar: 'آذار', apr: 'نيسان', may: 'أيار', jun: 'حزيران', jul: 'تموز', aug: 'آب', sep: 'أيلول', oct: 'تشرين الأول', nov: 'تشرين الثاني', dec: 'كانون الأول' };
+// «Dec 7, 5:09am» ← «7 كانون الأول، 5:09 ص»
+function arReset(s) {
+  const m = /^(?:([A-Za-z]{3})\w*\s+(\d+),?\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i.exec(String(s || '').trim());
+  if (!m) return s || '';
+  const time = `${m[3]}${m[4] ? ':' + m[4] : ''} ${m[5].toLowerCase() === 'am' ? 'ص' : 'م'}`;
+  return m[1] ? `${m[2]} ${AR_MONTHS[m[1].toLowerCase()] || m[1]}، ${time}` : `اليوم ${time}`;
+}
+let LIMITS = null;
+const limColor = (p) => (p >= 90 ? 'var(--red)' : p >= 70 ? '#ff9f0a' : 'var(--green)');
+function limitRow(label, it) {
+  if (!it) return '';
+  return `<div class="lim-row"><div class="lim-top"><b>${label}</b><span>${it.pct}% مستخدم${it.resets ? ` · يتجدد ${esc(arReset(it.resets))}` : ''}</span></div><div class="lim-bar"><i style="width:${Math.min(100, it.pct)}%;background:${limColor(it.pct)}"></i></div></div>`;
+}
+function paintLimits() {
+  const box = $('#st-limits');
+  const mini = $('#limits-mini');
+  const l = LIMITS;
+  if (box) {
+    if (!l) box.innerHTML = '<div class="muted small">نجيب حدود الاستخدام…</div>';
+    else if (l.error) box.innerHTML = `<div class="muted small">ما گدرت أجيب حدود الاستخدام: ${esc(l.error)}</div>`;
+    else if (l.api || (!l.session && !l.week)) box.innerHTML = '<div class="muted small">تستخدم مفتاح API: ما بيه حدود اشتراك، الدفع حسب الاستهلاك من console.anthropic.com.</div>';
+    else
+      box.innerHTML = `<div class="lim-head"><b>حدود استخدام حسابك بـ Claude</b><button type="button" class="small-btn ghost" id="lim-refresh">${icon('refresh')}تحديث</button></div>
+        ${limitRow('الجلسة الحالية (كل 5 ساعات)', l.session)}${limitRow('الأسبوع (كل الموديلات)', l.week)}${(l.models || []).map((m) => limitRow(`الأسبوع (${esc(m.name)})`, m)).join('')}
+        <div class="muted small">الحدود من حسابك بـ Claude نفسه، وتتحدث بعد كل رد. إذا قربت تخلص، خفف مستوى التفكير أو استخدم Sonnet.</div>`;
+    const b = $('#lim-refresh');
+    if (b) b.onclick = () => loadLimits(true);
+  }
+  if (mini) {
+    const ok = l && !l.error && !l.api && (l.session || l.week);
+    show(mini, !!ok);
+    if (ok) {
+      const worst = Math.max((l.session && l.session.pct) || 0, (l.week && l.week.pct) || 0);
+      mini.innerHTML = `<span class="dot" style="background:${limColor(worst)}"></span>${l.session ? `الجلسة ${l.session.pct}%` : ''}${l.session && l.week ? ' · ' : ''}${l.week ? `الأسبوع ${l.week.pct}%` : ''}`;
+    }
+  }
+}
+async function loadLimits(force) {
+  if (force && $('#st-limits')) $('#st-limits').innerHTML = '<div class="muted small">نجيب حدود الاستخدام…</div>';
+  try {
+    LIMITS = await ts.claudeLimits(force);
+  } catch (e) {
+    LIMITS = { error: String(e.message || e) };
+  }
+  paintLimits();
+}
+ts.on('claude:limits', (l) => ((LIMITS = l), paintLimits()));
+$('#limits-mini').onclick = () => openSettings('claude');
+setInterval(() => document.visibilityState === 'visible' && loadLimits(false), 10 * 60e3);
+setTimeout(() => loadLimits(false), 6000);
+
 // ---------- تقارير الأخطاء ----------
 ts.on('report:ask', (r) => {
   $('#report-msg').textContent = r.count > 1 ? `${r.count} أخطاء، آخرها: ${r.message}` : r.message;

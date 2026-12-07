@@ -217,6 +217,7 @@ td.code { font-weight: 700; font-size: 13.5px; }
     <nav id="nav">
       <button data-v="codes" class="on">الأكواد</button>
       <button data-v="sales">المبيعات</button>
+      <button data-v="insights">الإحصائيات</button>
       <button data-v="reports">التقارير<span class="cnt hidden" id="rep-cnt"></span></button>
       <button data-v="log">السجل</button>
       <button data-v="settings">الإعدادات</button>
@@ -267,9 +268,15 @@ td.code { font-weight: 700; font-size: 13.5px; }
                 <select class="field" id="pay"></select>
               </div>
             </div>
-            <div style="margin-top:14px">
-              <label class="lbl">ملاحظة (اسم الزبون أو رقمه، اختياري)</label>
-              <input class="field" id="note" maxlength="200" placeholder="مثلاً: علي · 0770...">
+            <div class="row">
+              <div>
+                <label class="lbl">ملاحظة (اسم الزبون أو رقمه، اختياري)</label>
+                <input class="field" id="note" maxlength="200" placeholder="مثلاً: علي · 0770...">
+              </div>
+              <div>
+                <label class="lbl">كود دعوة (اختياري)</label>
+                <input class="field mono" id="ref" maxlength="12" placeholder="R......" style="text-align:left">
+              </div>
             </div>
             <div style="display:flex;align-items:center;gap:10px;margin-top:16px">
               <button class="btn gold" id="create" style="height:40px;padding:0 22px">سوّي الكود</button>
@@ -324,6 +331,41 @@ td.code { font-weight: 700; font-size: 13.5px; }
       </div>
     </section>
 
+    <!-- الإحصائيات -->
+    <section id="v-insights" class="hidden">
+      <div class="stats" id="ins-stats" style="grid-template-columns:repeat(4,1fr)"></div>
+      <div class="card">
+        <div class="card-h"><h2>المستخدمين كل يوم</h2><div class="sp"></div><span class="muted small">آخر 30 يوم · جهاز فتح البرنامج</span></div>
+        <div class="card-b"><div class="chart" id="dau-chart"></div></div>
+      </div>
+      <div class="split gap">
+        <div class="card">
+          <div class="card-h"><h2>أكثر المشتركين استهلاكاً لتوكنز Claude</h2></div>
+          <div class="card-b" style="padding:0"><table><thead><tr><th>الزبون</th><th>الكود</th><th>التوكنز</th><th>الرسائل</th><th>الكلفة التقريبية</th></tr></thead><tbody id="top-rows"></tbody></table><div class="empty hidden" id="no-top">ماكو بيانات بعد. تتجمع من النسخة 1.0.</div></div>
+        </div>
+        <div>
+          <div class="card">
+            <div class="card-h"><h2>النسخ المستخدمة</h2><div class="sp"></div><span class="muted small">آخر 7 أيام</span></div>
+            <div class="card-b" id="ver-list"></div>
+          </div>
+          <div class="card gap">
+            <div class="card-h"><h2>أكثر الميزات استعمالاً</h2><div class="sp"></div><span class="muted small">آخر 30 يوم</span></div>
+            <div class="card-b" id="feat-list"></div>
+          </div>
+        </div>
+      </div>
+      <div class="split gap">
+        <div class="card">
+          <div class="card-h"><h2>أكثر المشتركين دعوة</h2></div>
+          <div class="card-b" id="ref-top"></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>آخر الإحالات</h2></div>
+          <div class="card-b" id="ref-list"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- التقارير -->
     <section id="v-reports" class="hidden">
       <div class="card">
@@ -354,6 +396,18 @@ td.code { font-weight: 700; font-size: 13.5px; }
               <table class="matrix"><thead><tr><th>الميزة</th><th>عادية</th><th>احترافية</th></tr></thead><tbody id="matrix"></tbody></table>
               <div class="muted small" style="margin-top:10px" id="matrix-pct"></div>
               <div style="margin-top:14px"><button class="btn gold" id="tiers-save">حفظ الباقات</button></div>
+            </div>
+          </div>
+          <div class="card gap">
+            <div class="card-h"><h2>أكواد الدعوة</h2></div>
+            <div class="card-b">
+              <div class="muted small" style="margin-bottom:10px">كل مشترك عنده كود دعوة ورابط يدزه لأصدقائه. الصديق يكتب الكود وقت التفعيل (أو تكتبه أنت وتسوي الكود)، والاثنين ياخذون أيام هدية.</div>
+              <label class="check" style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="s-ref-on" style="width:18px;height:18px;accent-color:var(--gold)"> الدعوات شغالة</label>
+              <div class="row" style="margin-top:0">
+                <div><label class="lbl">أيام لصاحب الدعوة</label><input class="field" id="s-ref-get" type="number" min="0" max="365"></div>
+                <div><label class="lbl">أيام للصديق</label><input class="field" id="s-ref-give" type="number" min="0" max="365"></div>
+              </div>
+              <div style="margin-top:14px"><button class="btn gold" id="ref-save">حفظ</button></div>
             </div>
           </div>
           <div class="card gap">
@@ -451,6 +505,13 @@ const FEAT = {
   publish: 'حزمة النشر (صور مصغّرة وعنوان ووصف وفصول)',
   shorts: 'صانع الشورتس',
   channels: 'أكثر من قناة',
+  autoprod: 'طابور إنتاج Claude (بالليل)',
+  brand: 'هوية القناة (شعار ومقدمة وخاتمة)',
+};
+const FEAT_USE = {
+  claude: 'رسائل لـ Claude', export: 'تصدير', queue: 'طابور التصدير', publish: 'حزمة النشر', shorts: 'صانع الشورتس', captions: 'ترجمة تلقائية',
+  advanced: 'تعديل متقدم', effects: 'مؤثرات', keyframes: 'كيفريمات', autoprod: 'طابور الإنتاج', brand: 'هوية القناة', library: 'مكتبة الصوتيات',
+  transfer_out: 'تصدير حلقة كملف', transfer_in: 'استيراد حلقة', help: 'مركز المساعدة', tour: 'الجولة التعريفية', episode_new: 'حلقة جديدة', open: 'فتح البرنامج',
 };
 const FILTERS = [['all', 'الكل'], ['active', 'فعّالة'], ['unused', 'جديدة'], ['soon', 'تنتهي قريب'], ['expired', 'منتهية'], ['revoked', 'ملغية'], ['pro', 'احترافية'], ['basic', 'عادية']];
 const STATE = { active: 'فعّال', unused: 'جديد', expired: 'منتهي', revoked: 'ملغي' };
@@ -607,7 +668,8 @@ $('#nav').addEventListener('click', (e) => {
 });
 function show(v) {
   $$('#nav button').forEach((x) => x.classList.toggle('on', x.dataset.v === v));
-  ['codes', 'sales', 'reports', 'log', 'settings'].forEach((k) => $('#v-' + k).classList.toggle('hidden', k !== v));
+  ['codes', 'sales', 'insights', 'reports', 'log', 'settings'].forEach((k) => $('#v-' + k).classList.toggle('hidden', k !== v));
+  if (v === 'insights') loadInsights();
   if (v === 'codes') refresh();
   if (v === 'sales') loadSales();
   if (v === 'reports') loadReports(true);
@@ -693,7 +755,10 @@ $('#create').onclick = async () => {
   const btn = $('#create');
   btn.disabled = true;
   try {
-    const r = await api('codes', { count: +$('#count').value, days, plan, max_devices: +$('#devs').value, note: $('#note').value.trim(), tier: TIER_SEL, price, pay: price || $('#pay').value === 'free' ? $('#pay').value : '' });
+    const r = await api('codes', { count: +$('#count').value, days, plan, max_devices: +$('#devs').value, note: $('#note').value.trim(), tier: TIER_SEL, price, pay: price || $('#pay').value === 'free' ? $('#pay').value : '', ref: $('#ref').value.trim() });
+    if (r.referral && r.referral.applied) toast(`انطبقت الدعوة: ${daysAr(r.referral.days)} هدية للزبون وصاحب الدعوة`);
+    else if ($('#ref').value.trim() && r.referral && !r.referral.applied) toast('كود الدعوة مو صحيح، انسوى الكود بدونه');
+    $('#ref').value = '';
     LAST_MADE = r;
     renderMade();
     $('#note').value = '';
@@ -785,6 +850,8 @@ async function openCode(code) {
         <div><span>الانتهاء</span>${c.expires_at ? date(c.expires_at) : c.activated_at ? 'مدى الحياة' : left(c, r.now)}</div>
         <div><span>انسوى</span>${date(c.created_at)}</div>
         <div><span>مجموع الدفع</span><span class="num" style="display:inline;color:var(--text);font-size:14px">${money(paid)}</span></div>
+        <div><span>كود الدعوة مالته</span><span class="mono">${esc(c.ref || '—')}</span></div>
+        <div><span>اشترك بدعوة</span><span class="mono">${esc(c.referred_by || '—')}</span></div>
       </div>
 
       <div class="sec">
@@ -948,6 +1015,40 @@ $('#sales-rows').addEventListener('click', async (e) => {
   }
 });
 
+// ---------- الإحصائيات ----------
+const fmtN = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n || 0)));
+async function loadInsights() {
+  let r, rf;
+  try {
+    [r, rf] = await Promise.all([api('insights'), api('referrals')]);
+  } catch (e) {
+    return fail(e);
+  }
+  const t = r.totals || {};
+  const card = (title, n, dot, sub = '') => `<div class="stat" style="cursor:default"><div class="t"><i class="dot ${dot}"></i>${title}</div><div class="n">${n}</div>${sub ? `<div class="muted small" style="margin-top:4px">${sub}</div>` : ''}</div>`;
+  $('#ins-stats').innerHTML = card('مستخدمين اليوم', t.today || 0, 'green') + card('هالأسبوع', t.week || 0, 'blue') + card('هالشهر', t.month || 0, 'gold') + card('توكنز Claude هالشهر', fmtN(t.tokens || 0), 'purple', 'كل المشتركين');
+  // 30 يوم حتى الأيام الفارغة
+  const days = [];
+  for (let i = 29; i >= 0; i--) days.push(new Date(r.now + 3 * 3600e3 - i * DAY).toISOString().slice(0, 10));
+  const by = Object.fromEntries(r.dau.map((d) => [d.day, d.n]));
+  const max = Math.max(1, ...days.map((d) => by[d] || 0));
+  $('#dau-chart').innerHTML = days.map((d, i) => `<div class="bar ${i === 29 ? 'cur' : ''}" title="${d}: ${by[d] || 0}"><b>${by[d] || ''}</b><i style="height:${((by[d] || 0) / max) * 150}px"></i><span>${i % 5 === 4 || i === 29 ? d.slice(8) : ''}</span></div>`).join('');
+  $('#no-top').classList.toggle('hidden', r.top.length > 0);
+  $('#top-rows').innerHTML = r.top
+    .map((x) => `<tr class="click" data-code="${x.code}"><td><div class="note">${esc(x.note) || '—'}</div></td><td class="mono small">${x.code}</td><td class="num"><b>${fmtN(x.tokens)}</b></td><td class="num">${x.msgs || 0}</td><td class="num">$${(x.cost || 0).toFixed(2)}</td></tr>`)
+    .join('');
+  const vmax = Math.max(1, ...r.versions.map((v) => v.n));
+  $('#ver-list').innerHTML = r.versions.length ? r.versions.map((v) => `<div class="payrow"><span class="lbl2 mono">${esc(v.version || '?')}</span><span class="track"><i style="width:${(v.n / vmax) * 100}%"></i></span><span class="val num">${v.n} جهاز</span></div>`).join('') : '<div class="muted small">ماكو بيانات بعد.</div>';
+  const fmax = Math.max(1, ...r.features.map((f) => f.n));
+  $('#feat-list').innerHTML = r.features.length ? r.features.slice(0, 12).map((f) => `<div class="payrow"><span class="lbl2" style="width:150px">${esc(FEAT_USE[f.name] || f.name)}</span><span class="track"><i style="width:${(f.n / fmax) * 100}%"></i></span><span class="val num">${f.n}</span></div>`).join('') : '<div class="muted small">ماكو بيانات بعد.</div>';
+  $('#ref-top').innerHTML = rf.top.length ? rf.top.map((x) => `<div class="ev"><span class="note" style="max-width:180px">${esc(x.note) || '—'}</span><span class="mono small muted">${esc(x.ref || '')}</span><span><b>${x.n}</b> دعوة · ${daysAr(x.days || 0)}</span></div>`).join('') : '<div class="muted small">محد دعا أحد بعد.</div>';
+  $('#ref-list').innerHTML = rf.list.length ? rf.list.slice(0, 15).map((x) => `<div class="ev"><span>${esc(x.referrer_note) || x.referrer} ← ${esc(x.friend_note) || x.friend}</span><span class="muted small">+${x.days_referrer} / +${x.days_friend}</span><span class="muted">${dateTime(x.at)}</span></div>`).join('') : '<div class="muted small">ماكو إحالات بعد.</div>';
+}
+$('#top-rows').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr');
+  if (tr) openCode(tr.dataset.code);
+});
+
 // ---------- التقارير ----------
 async function loadReports(markSeen) {
   let r;
@@ -1014,6 +1115,9 @@ function fillSettings() {
   $('#s-template').value = s.template || '';
   $('#s-remind').value = s.remind || '';
   $('#s-minver').value = s.min_version || '';
+  $('#s-ref-on').checked = s.ref_enabled === '1';
+  $('#s-ref-get').value = s.ref_days_referrer || '7';
+  $('#s-ref-give').value = s.ref_days_friend || '7';
   $('#minver-now').textContent = s.min_version ? `هسه: النسخ الأقدم من ${s.min_version} تنقفل لحد ما تتحدث.` : 'هسه: كل النسخ مسموحة.';
   let a = null;
   try { a = JSON.parse(s.announce || 'null'); } catch {}
@@ -1050,6 +1154,15 @@ $('#minver-save').onclick = async () => {
     SETTINGS = await api('settings', { min_version: v });
     fillSettings();
     toast(v ? 'انحفظ: إجبار التحديث شغّال' : 'انشال الإجبار');
+  } catch (e) {
+    fail(e);
+  }
+};
+$('#ref-save').onclick = async () => {
+  try {
+    SETTINGS = await api('settings', { ref_enabled: $('#s-ref-on').checked ? '1' : '0', ref_days_referrer: String(Math.max(0, Math.floor(+$('#s-ref-get').value || 0))), ref_days_friend: String(Math.max(0, Math.floor(+$('#s-ref-give').value || 0))) });
+    fillSettings();
+    toast('انحفظت إعدادات الدعوات');
   } catch (e) {
     fail(e);
   }

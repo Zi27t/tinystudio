@@ -43,3 +43,9 @@ body.gate { background: radial-gradient(1000px 620px at 50% -25%, var(--gold-sof
 .upd-bar { height: 6px; border-radius: 3px; background: var(--panel-3); overflow: hidden; margin-top: 10px; }
 .upd-bar i { display: block; height: 100%; background: var(--gold); transition: width 0.3s; }
 .gate .mono { font-family: Consolas, "Cascadia Mono", monospace; direction: ltr; unicode-bidi: isolate; }
+
+/* كود الدعوة */
+.ref-in { margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+.ref-in summary { cursor: pointer; user-select: none; }
+.ref-in input { margin-top: 8px; height: 38px; font-family: Consolas, monospace; letter-spacing: 1px; direction: ltr; text-transform: uppercase; }
+.gift { color: var(--green) !important; }

@@ -9,7 +9,7 @@ import ADMIN_HTML from './admin.html';
 const DAY = 86400000;
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // بدون I O 0 1 حتى ما تنلخبط
 // الميزات الي تتوزع على الباقات (الاحترافية بيها الكل)
-const FEATURES = ['advanced', 'captions', 'effects', 'keyframes', 'mixer', 'export4k', 'queue', 'publish', 'shorts', 'channels'];
+const FEATURES = ['advanced', 'captions', 'effects', 'keyframes', 'mixer', 'export4k', 'queue', 'publish', 'shorts', 'channels', 'autoprod', 'brand'];
 const TIERS = ['basic', 'pro'];
 const PAYS = ['zaincash', 'asia', 'cash', 'transfer', 'free', 'other'];
 const DEFAULT_SETTINGS = {
@@ -23,7 +23,22 @@ const DEFAULT_SETTINGS = {
   tiers: JSON.stringify({ basic: ['captions', 'effects', 'keyframes', 'mixer'] }),
   // أقل نسخة مسموحة من البرنامج (الأقدم تطلب تحديث)؛ فارغ = كل النسخ
   min_version: '',
+  // الإحالة: كل مشترك عنده كود دعوة؛ صديقه يكتبه وقت التفعيل والاثنين ياخذون أيام هدية
+  ref_enabled: '1',
+  ref_days_referrer: '7',
+  ref_days_friend: '7',
 };
+const dayKey = (t = Date.now()) => new Date(t + 3 * 3600e3).toISOString().slice(0, 10); // يوم بتوقيت بغداد
+const normRef = (s) => {
+  const r = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return /^R[A-Z0-9]{6}$/.test(r) && [...r.slice(1)].every((c) => ALPHA.includes(c)) ? r : null;
+};
+function newRef() {
+  const b = crypto.getRandomValues(new Uint8Array(6));
+  let s = 'R';
+  for (const x of b) s += ALPHA[x & 31];
+  return s;
+}
 
 class HttpError extends Error {
   constructor(status, code, extra) {
@@ -45,6 +60,8 @@ export default {
       if (p === '/api/check' && req.method === 'POST') return json(await activate(req, env, false));
       if (p === '/api/deactivate' && req.method === 'POST') return json(await deactivate(req, env));
       if (p === '/api/report' && req.method === 'POST') return json(await report(req, env));
+      if (p === '/api/audio' && req.method === 'GET') return await audioSearch(req, env, url);
+      if (req.method === 'GET' && /^\/r\/[A-Za-z0-9-]+$/.test(p)) return page(await invitePage(env, p.slice(3)));
       if (p.startsWith('/admin/api/')) {
         const r = await admin(req, env, p.slice('/admin/api/'.length), url);
         return r instanceof Response ? r : json(r);
@@ -195,6 +212,7 @@ async function activate(req, env, allowBind) {
 
   const name = clip(b.name, 80);
   const version = clip(b.version, 20);
+  let referral = null;
   const dev = await env.DB.prepare('SELECT device FROM devices WHERE code = ? AND device = ?').bind(code, device).first();
   if (!dev) {
     if (!allowBind) throw new HttpError(403, 'device_removed');
@@ -204,6 +222,7 @@ async function activate(req, env, allowBind) {
       throw new HttpError(409, 'in_use');
     }
     await env.DB.prepare('INSERT INTO devices (code, device, name, version, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?)').bind(code, device, name, version, now, now).run();
+    if (!row.activated_at && b.ref) referral = await applyReferral(env, row, b.ref, now);
     if (!row.activated_at) {
       row.activated_at = now;
       row.expires_at = row.days > 0 ? now + row.days * DAY : null;
@@ -219,8 +238,111 @@ async function activate(req, env, allowBind) {
   const features = tiersOf(s)[tier];
   const mv = isVer(s.min_version) ? s.min_version : '';
   const expires = row.expires_at || 0;
+  await recordUsage(env, code, device, version, b.usage, b.stats !== false);
+  const ref = await refInfo(env, row, s);
   const token = await sign(env, { v: 1, c: code, d: device, p: row.plan, k: tier, f: features, mv, e: expires, t: now });
-  return { ok: true, token, plan: row.plan, tier, features, minVersion: mv, expires, now };
+  return { ok: true, token, plan: row.plan, tier, features, minVersion: mv, expires, now, ref, referral };
+}
+
+// ---------- إحصائيات الاستخدام (التوكنز والميزات، تجي ويه التحقق الدوري) ----------
+async function recordUsage(env, code, device, version, u, share) {
+  const day = dayKey();
+  const n = (v) => Math.max(0, Math.min(1e10, Math.round(+v || 0)));
+  const add = share && u && typeof u === 'object' ? u : {};
+  const row = await env.DB.prepare('SELECT features FROM usage_daily WHERE day = ? AND device = ?').bind(day, device).first();
+  let feats = {};
+  try {
+    feats = JSON.parse((row && row.features) || '{}');
+  } catch {}
+  for (const [k, v] of Object.entries(add.features || {})) if (/^[a-z0-9_:-]{1,30}$/i.test(k)) feats[k] = (feats[k] || 0) + n(v);
+  await env.DB.prepare(
+    `INSERT INTO usage_daily (day, device, code, version, tin, tout, cr, cw, cost, msgs, features, pings) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+     ON CONFLICT(day, device) DO UPDATE SET code = excluded.code, version = excluded.version, tin = tin + excluded.tin, tout = tout + excluded.tout,
+     cr = cr + excluded.cr, cw = cw + excluded.cw, cost = cost + excluded.cost, msgs = msgs + excluded.msgs, features = excluded.features, pings = pings + 1`,
+  )
+    .bind(day, device, code, version, n(add.tin), n(add.tout), n(add.cr), n(add.cw), Math.max(0, Math.min(1e6, +add.cost || 0)), n(add.msgs), JSON.stringify(feats))
+    .run();
+}
+
+// ---------- الإحالة ----------
+async function refInfo(env, row, s) {
+  if (s.ref_enabled !== '1') return null;
+  let ref = row.ref;
+  if (!ref) {
+    for (let i = 0; i < 5 && !ref; i++) {
+      const r = newRef();
+      const res = await env.DB.prepare('UPDATE codes SET ref = ? WHERE code = ? AND ref IS NULL AND NOT EXISTS (SELECT 1 FROM codes WHERE ref = ?)').bind(r, row.code, r).run();
+      if (res.meta && res.meta.changes) ref = r;
+    }
+    if (!ref) ref = (await env.DB.prepare('SELECT ref FROM codes WHERE code = ?').bind(row.code).first()).ref;
+  }
+  const st = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(days_referrer), 0) AS d FROM referrals WHERE referrer = ?').bind(row.code).first();
+  return { code: ref, count: st.n, days: st.d, give: +s.ref_days_friend || 0, get: +s.ref_days_referrer || 0 };
+}
+// أول تفعيل لكود جديد ويه كود دعوة: الصديق ياخذ أيام، وصاحب الدعوة ياخذ أيام
+async function applyReferral(env, row, refRaw, now) {
+  const s = await getSettings(env);
+  if (s.ref_enabled !== '1' || row.referred_by) return null;
+  const ref = normRef(refRaw);
+  const owner = ref && (await env.DB.prepare('SELECT * FROM codes WHERE ref = ?').bind(ref).first());
+  if (!owner || owner.code === row.code || owner.status === 'revoked') return { applied: false };
+  const df = int(s.ref_days_friend, 0, 3650, 7);
+  const dr = int(s.ref_days_referrer, 0, 3650, 7);
+  if (df && row.days > 0) row.days += df;
+  await env.DB.prepare('UPDATE codes SET referred_by = ?, days = ? WHERE code = ?').bind(ref, row.days, row.code).run();
+  if (dr) {
+    if (owner.activated_at && owner.expires_at) await env.DB.prepare('UPDATE codes SET expires_at = ? WHERE code = ?').bind(Math.max(owner.expires_at, now) + dr * DAY, owner.code).run();
+    else if (!owner.activated_at && owner.days > 0) await env.DB.prepare('UPDATE codes SET days = days + ? WHERE code = ?').bind(dr, owner.code).run();
+  }
+  await env.DB.prepare('INSERT INTO referrals (at, referrer, friend, ref, days_referrer, days_friend) VALUES (?, ?, ?, ?, ?, ?)').bind(now, owner.code, row.code, ref, dr, df).run();
+  return { applied: true, days: df };
+}
+// صفحة رابط الدعوة
+async function invitePage(env, raw) {
+  const s = await getSettings(env);
+  const ref = normRef(raw);
+  const owner = ref && s.ref_enabled === '1' && (await env.DB.prepare('SELECT code FROM codes WHERE ref = ?').bind(ref).first());
+  const e = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const contact = e(s.contact).replace(/(https:\/\/[^\s<]+)/g, '<a href="$1">$1</a>').replace(/\n/g, '<br>');
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دعوة لـ TinyStudio</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(900px 500px at 50% -10%,rgba(10,132,255,.25),transparent 70%),#111113;color:#f2f2f7;font-family:"Segoe UI","IBM Plex Sans Arabic",Tahoma,sans-serif;padding:20px}
+.c{max-width:440px;width:100%;background:#1c1c1e;border:1px solid #2c2c2e;border-radius:20px;padding:30px 26px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.m{width:64px;height:64px;border-radius:16px;margin:0 auto 14px;background:linear-gradient(145deg,#409cff,#0a6cff);display:grid;place-items:center;font:800 22px "Segoe UI";color:#fff}
+h1{font-size:22px;margin:0 0 8px}p{color:#c7c7cc;line-height:1.8;margin:8px 0}.code{display:inline-block;margin:14px 0 6px;padding:12px 20px;border-radius:12px;background:#2c2c2e;font:700 24px Consolas,monospace;letter-spacing:2px;color:#409cff;direction:ltr}
+a.b{display:inline-block;margin-top:16px;padding:12px 26px;border-radius:12px;background:#0a84ff;color:#fff;text-decoration:none;font-weight:700}a{color:#409cff}.k{margin-top:18px;padding:14px;border-radius:12px;background:#232325;font-size:14px}</style></head>
+<body><div class="c"><div class="m">TS</div>${owner ? `<h1>صديقك دعاك لـ TinyStudio</h1><p>استوديو مونتاج عربي يبني حلقاتك بالذكاء الاصطناعي. لما تفعّل اشتراكك اكتب كود الدعوة هذا، وتاخذ <b>${+s.ref_days_friend || 0} أيام هدية</b>:</p><div class="code">${ref}</div>` : `<h1>TinyStudio</h1><p>رابط الدعوة هذا ما يشتغل.</p>`}
+<div><a class="b" href="${e(s.download)}">تحميل البرنامج</a></div>${contact ? `<div class="k"><b>للاشتراك:</b><br>${contact}</div>` : ''}</div></body></html>`;
+}
+
+// ---------- مكتبة الصوتيات المجانية (Openverse: Jamendo وFreesound وغيرها، رخص تسمح بالاستخدام التجاري والتعديل) ----------
+async function audioSearch(req, env, url) {
+  const ip = ipOf(req);
+  if (await tooMany(env, ip, 'audio', 240, 3600e3)) throw new HttpError(429, 'too_many');
+  const q = clip(url.searchParams.get('q'), 80).trim();
+  const type = url.searchParams.get('type') === 'sfx' ? 'sfx' : 'music';
+  const page = int(url.searchParams.get('page'), 1, 20, 1);
+  const params = new URLSearchParams({ page_size: '20', page: String(page), mature: 'false' });
+  if (q) params.set('q', q);
+  if (type === 'sfx') params.set('source', 'freesound'), params.set('license', 'cc0,by');
+  else params.set('category', 'music'), params.set('license', 'cc0,by,by-sa,pdm');
+  const api = 'https://api.openverse.org/v1/audio/?' + params;
+  const cache = caches.default;
+  const key = new Request(api);
+  let res = await cache.match(key);
+  if (!res) {
+    await logEvent(env, null, null, 'audio', ip);
+    const r = await fetch(api, { headers: { 'user-agent': 'TinyStudio/1.0 (https://github.com/Zi27t/tinystudio-releases)' } });
+    if (!r.ok) throw new HttpError(502, 'audio_source');
+    const j = await r.json();
+    const out = {
+      total: j.result_count || 0,
+      pages: j.page_count || 0,
+      results: (j.results || []).map((x) => ({ id: x.id, title: clip(x.title, 120), creator: clip(x.creator, 80), license: x.license, version: x.license_version, duration: x.duration || 0, url: x.url, page: x.foreign_landing_url, provider: x.provider, attribution: clip(x.attribution, 300) })).filter((x) => /^https:\/\//.test(x.url || '')),
+    };
+    res = new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
+    await cache.put(key, res.clone());
+  }
+  return new Response(res.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 }
 
 async function deactivate(req, env) {
@@ -401,8 +523,13 @@ async function admin(req, env, route, url) {
       const s = env.DB.prepare('INSERT INTO sales (at, code, amount, pay, kind, note) VALUES (?, ?, ?, ?, ?, ?)');
       await env.DB.batch(made.map((c) => s.bind(now, c, price, pay, 'new', note)));
     }
+    let referral = null;
+    if (made.length === 1 && b.ref) {
+      const row = await q1('SELECT * FROM codes WHERE code = ?', made[0]);
+      referral = await applyReferral(env, row, b.ref, now);
+    }
     await logEvent(env, made.length === 1 ? made[0] : null, null, 'create:' + made.length, ip);
-    return { ok: true, codes: made, plan, days, max_devices: maxDevices, tier, price, pay };
+    return { ok: true, codes: made, plan, days, max_devices: maxDevices, tier, price, pay, referral };
   }
 
   if (route === 'code' && req.method === 'GET') {
@@ -557,8 +684,35 @@ async function admin(req, env, route, url) {
   }
 
   if (route === 'log' && req.method === 'GET') {
-    const rows = await qa("SELECT at, code, device, event, ip FROM log WHERE event NOT IN ('admin_login', 'report') ORDER BY at DESC LIMIT 150");
+    const rows = await qa("SELECT at, code, device, event, ip FROM log WHERE event NOT IN ('admin_login', 'report', 'audio') ORDER BY at DESC LIMIT 150");
     return { now, log: rows };
+  }
+
+  // ---------- إحصائيات الاستخدام ----------
+  if (route === 'insights' && req.method === 'GET') {
+    const d30 = dayKey(now - 29 * DAY);
+    const d7 = dayKey(now - 6 * DAY);
+    const today = dayKey(now);
+    const [dau, versions, featRows, top, tot] = await Promise.all([
+      qa('SELECT day, COUNT(DISTINCT device) AS n FROM usage_daily WHERE day >= ? GROUP BY day ORDER BY day', d30),
+      qa('SELECT u.version AS version, COUNT(*) AS n FROM usage_daily u JOIN (SELECT device, MAX(day) AS d FROM usage_daily WHERE day >= ? GROUP BY device) m ON u.device = m.device AND u.day = m.d GROUP BY u.version ORDER BY n DESC', d7),
+      qa('SELECT features FROM usage_daily WHERE day >= ?', d30),
+      qa(`SELECT u.code AS code, c.note AS note, c.tier AS tier, SUM(u.tin + u.tout + u.cr + u.cw) AS tokens, SUM(u.tout) AS output, SUM(u.cost) AS cost, SUM(u.msgs) AS msgs, COUNT(DISTINCT u.day) AS days
+          FROM usage_daily u LEFT JOIN codes c ON c.code = u.code WHERE u.day >= ? AND u.code IS NOT NULL GROUP BY u.code ORDER BY tokens DESC LIMIT 20`, d30),
+      q1('SELECT COUNT(DISTINCT CASE WHEN day = ? THEN device END) AS today, COUNT(DISTINCT CASE WHEN day >= ? THEN device END) AS week, COUNT(DISTINCT device) AS month, COALESCE(SUM(tin + tout + cr + cw), 0) AS tokens FROM usage_daily WHERE day >= ?', today, d7, d30),
+    ]);
+    const features = {};
+    for (const r of featRows) {
+      try {
+        for (const [k, v] of Object.entries(JSON.parse(r.features || '{}'))) features[k] = (features[k] || 0) + v;
+      } catch {}
+    }
+    return { now, dau, versions, features: Object.entries(features).sort((a, b) => b[1] - a[1]).map(([name, n]) => ({ name, n })), top, totals: tot };
+  }
+  if (route === 'referrals' && req.method === 'GET') {
+    const list = await qa('SELECT r.*, a.note AS referrer_note, b.note AS friend_note FROM referrals r LEFT JOIN codes a ON a.code = r.referrer LEFT JOIN codes b ON b.code = r.friend ORDER BY r.at DESC LIMIT 200');
+    const top = await qa('SELECT r.referrer AS code, c.note AS note, c.ref AS ref, COUNT(*) AS n, SUM(r.days_referrer) AS days FROM referrals r LEFT JOIN codes c ON c.code = r.referrer GROUP BY r.referrer ORDER BY n DESC LIMIT 20');
+    return { now, list, top };
   }
 
   throw new HttpError(404, 'not_found');

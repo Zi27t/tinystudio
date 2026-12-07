@@ -62,6 +62,7 @@
         <div class="spacer"></div>
         <span class="save-state" id="save-state"></span>
         <span class="usage" id="usage"></span>
+        <button type="button" class="limits-mini hidden" id="limits-mini" title="حدود استخدام Claude: اضغط للتفاصيل"></button>
         <button class="primary hidden" id="btn-start" data-icon="sparkle">ابدأ الإنتاج</button>
         <button class="primary hidden" id="btn-approve" data-icon="check">اعتماد الخطة</button>
         <button class="hidden" id="btn-continue" data-icon="play">كمّل</button>
@@ -394,6 +395,7 @@
           <label class="check"><input type="checkbox" id="st-eco" /> وضع توفير الطاقة <small class="muted">(يطفي التضبيب والحركات، وينزّل جودة المعاينة لنص. ينفع للابتوب)</small></label>
           <div class="field"><span>اختصارات الكيبورد</span><div class="path-row"><span id="st-keys">أدوبي بريمير</span><button type="button" id="st-keys-edit" data-icon="settings">تعديل الاختصارات</button></div></div>
           <label class="check"><input type="checkbox" id="st-autoupdate" checked /> أفحص التحديثات وأنزّلها تلقائياً</label>
+          <label class="check"><input type="checkbox" id="st-stats" checked /> مشاركة إحصائيات الاستخدام <small class="muted">(كم توكن استهلكت وأي ميزات تستعمل، بدون ملفاتك. تساعد صاحب البرنامج يطوّره)</small></label>
           <div class="field"><span>تقارير الأخطاء لصاحب البرنامج</span><select id="st-reports"><option value="ask">اسألني كل مرة</option><option value="always">أرسلها تلقائياً</option><option value="never">لا ترسل</option></select><small class="muted">إذا صار خطأ، يوصل تقرير قصير (بدون ملفاتك ولا اسمك) حتى ينصلح بالتحديث الجاي.</small></div>
           <div class="field"><span>مجلد TinyStudio</span><div class="path-row"><code id="st-root">—</code><button type="button" id="st-pick-root" data-icon="folder">اختيار</button></div><small class="muted">هنا تنحفظ جلسات Claude ومحرك Remotion، وحلقات «بدون قناة».</small></div>
         </section>
@@ -402,6 +404,7 @@
           <h2>حساب Claude</h2>
           <p class="muted small">كل شخص يستخدم حسابه. تسجيل الدخول يفتح المتصفح على حساب Claude مالتك، وينحفظ بجهازك بس.</p>
           <div class="field"><span>الحساب</span><div class="path-row"><span id="st-auth">…</span><button type="button" id="st-login" data-icon="sparkle">تسجيل الدخول بحسابي</button><button type="button" class="ghost" id="st-auth-refresh" data-icon="refresh">تحديث</button></div></div>
+          <div class="limits-card" id="st-limits"></div>
           <label class="field"><span>مفتاح API <em>(بديل عن تسجيل الدخول، من console.anthropic.com)</em></span><div class="path-row"><input id="st-apikey" type="password" placeholder="اتركه فارغ إذا تستخدم حسابك" /><button type="button" class="ghost hidden" id="st-apikey-clear">حذف المفتاح</button></div></label>
           <div class="grid2">
             <label class="field"><span>الموديل</span><select id="st-model"><option value="claude-opus-5-5">Opus 5.5: أفضل جودة</option><option value="claude-sonnet-5-5">Sonnet 5.5: أسرع وأوفر</option><option value="claude-haiku-5-5">Haiku 5.5: الأوفر</option><option value="claude-fable-5-2">Fable 5.2: الأقوى والأغلى</option></select></label>

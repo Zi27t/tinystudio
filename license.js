@@ -33,6 +33,11 @@ let onChange = () => {};
 let info = null;
 let infoAt = 0;
 let infoMv = '';
+// إحصائيات الاستخدام: تنرسل ويه التحقق الدوري (مو طلب منفصل)، وتنصفّر بعد ما توصل
+let usageHook = null;
+function setUsageHook(get, sent) {
+  usageHook = { get, sent };
+}
 
 // مقارنة نسخ مثل 0.9.0
 function verCmp(a, b) {
@@ -149,6 +154,8 @@ function status() {
     features: current.features || null,
     minVersion: minVersion(),
     updateRequired: updateRequired(),
+    ref: (saved && saved.ref) || null,
+    inviteBase: cfg.server ? cfg.server.replace(/\/$/, '') + '/r/' : '',
     device: os.hostname(),
     machine: machineId().slice(0, 8).toUpperCase(),
     version: app.getVersion(),
@@ -179,18 +186,28 @@ async function request(method, route, body) {
 }
 
 function payload(code) {
-  return { code, device: machineId(), name: os.hostname().slice(0, 80), version: app.getVersion() };
+  const p = { code, device: machineId(), name: os.hostname().slice(0, 80), version: app.getVersion() };
+  if (usageHook) {
+    const u = usageHook.get();
+    p.stats = u.share;
+    if (u.share) p.usage = u.usage;
+  }
+  return p;
 }
+const usageSent = (p) => usageHook && p.usage && usageHook.sent(p.usage);
 
 // تفعيل كود (أول مرة، أو من جديد بعد ما صاحب البرنامج يمدده أو يرجّعه)
-async function activate(code) {
+async function activate(code, ref) {
   try {
-    const r = await request('POST', '/api/activate', payload(String(code || '').trim()));
+    const body = payload(String(code || '').trim());
+    if (ref) body.ref = String(ref).trim().slice(0, 12);
+    const r = await request('POST', '/api/activate', body);
     if (!verify(r.token)) throw new Error('bad_signature');
-    saved = { code: verify(r.token).c, token: r.token, lastSeen: Date.now() };
+    usageSent(body);
+    saved = { code: verify(r.token).c, token: r.token, lastSeen: Date.now(), ref: r.ref || null };
     save();
     refresh();
-    return { ...status(), result: 'ok' };
+    return { ...status(), result: 'ok', referral: r.referral || null };
   } catch (e) {
     if (e.message === 'expired' && saved && saved.code) (saved.token = null), (saved.reason = 'expired'), (saved.expires = (e.data && e.data.expires) || 0), save(), refresh();
     return { ...status(), result: 'error', error: e.net ? 'network' : e.message, expiresAt: e.data && e.data.expires };
@@ -202,8 +219,11 @@ async function check() {
   if (!ENFORCED || !saved || !saved.code) return status();
   if (!saved.token) return refresh(), status();
   try {
-    const r = await request('POST', '/api/check', payload(saved.code));
+    const body = payload(saved.code);
+    const r = await request('POST', '/api/check', body);
     if (verify(r.token)) (saved.token = r.token), (saved.reason = null);
+    if (r.ref !== undefined) saved.ref = r.ref;
+    usageSent(body);
     getInfo(true).catch(() => {});
   } catch (e) {
     if (HARD.has(e.message)) (saved.token = null), (saved.reason = e.message), (saved.expires = (e.data && e.data.expires) || 0);
@@ -270,4 +290,4 @@ function init(cb) {
   timers.push(setInterval(() => refresh(), 30 * 60e3));
 }
 
-module.exports = { report, init, ok, has, status, activate, check, deactivate, info: () => getInfo(), enforced: () => ENFORCED, verCmp };
+module.exports = { setUsageHook, report, init, ok, has, status, activate, check, deactivate, info: () => getInfo(), enforced: () => ENFORCED, verCmp };

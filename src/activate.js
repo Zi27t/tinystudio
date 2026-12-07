@@ -32,6 +32,7 @@ function fmt(v) {
 
 function codeBox(btnText = 'تفعيل', primary = true) {
   return `<div class="code-in"><b>TS-</b><input id="g-code" placeholder="XXXX-XXXX-XXXX" spellcheck="false" autocomplete="off" /></div>
+    <details class="ref-in"><summary>عندك كود دعوة من صديق؟</summary><input id="g-ref" placeholder="R......" spellcheck="false" autocomplete="off" maxlength="12" /></details>
     <button class="${primary ? 'primary ' : ''}go" id="g-go">${btnText}</button>`;
 }
 function contactBox() {
@@ -127,7 +128,8 @@ function go() {
     $('#g-code').focus();
     return;
   }
-  run($('#g-go'), () => ts.licenseActivate('TS-' + raw));
+  const ref = $('#g-ref') ? $('#g-ref').value.trim() : '';
+  run($('#g-go'), () => ts.licenseActivate('TS-' + raw, ref || undefined));
 }
 
 async function run(btn, fn) {
@@ -153,8 +155,9 @@ async function run(btn, fn) {
 
 function success(s) {
   const until = s.expires ? `لحد ${date(s.expires)}` : 'مدى الحياة';
+  const gift = s.referral && s.referral.applied && s.referral.days ? `<p class="lead gift">🎁 انضافت ${s.referral.days} أيام هدية من دعوة صديقك.</p>` : '';
   $('#g-body').innerHTML = `<div class="done"><div class="tick">${ICON.tick}</div><h1>تم التفعيل</h1>
-    <p class="lead">اشتراك ${esc(s.plan || '')}، ${until}.</p></div>`;
+    <p class="lead">اشتراك ${esc(s.plan || '')}، ${until}.</p>${gift}</div>`;
   setTimeout(() => ts.licenseContinue(), 1400);
 }
 

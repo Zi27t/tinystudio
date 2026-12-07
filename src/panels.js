@@ -55,6 +55,7 @@ function setProp(c, k, v) {
 }
 function toggleKey(c, k) {
   if (!needPro('keyframes')) return;
+  T('keyframes');
   const l = localF(c);
   if (l < 0 || l > c.dur) return toast('حرّك المؤشر داخل المقطع أول', true);
   edit(() => {

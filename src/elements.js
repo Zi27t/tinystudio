@@ -182,6 +182,7 @@ function ensurePivot(sel, o) {
 }
 function toggleElKey(sel, name) {
   if (!needPro('keyframes')) return;
+  T('keyframes');
   const f = shotFrame(sel.ref);
   if (!shotClipAt(sel.ref)) return toast('حرّك المؤشر داخل اللقطة أول', true);
   edit(() => {
