@@ -33,7 +33,7 @@ async function addToQueue() {
   const p = EX_PRESETS.find((x) => x.id === EX.preset);
   try {
     const s = await ts.queueAdd({
-      edl: JSON.parse(JSON.stringify(E.edl)),
+      edl: typeof exportEdl === 'function' ? JSON.parse(JSON.stringify(await exportEdl(exportOptionsFromDialog()))) : JSON.parse(JSON.stringify(E.edl)),
       options: exportOptionsFromDialog(),
       dir: $('#ex-dir').textContent,
       name: $('#ex-name').value.trim() || 'episode',
@@ -132,7 +132,8 @@ function fullDescription() {
   const d = $('#pb-desc').value.trim();
   const ch = PB.data.chapters.length >= 3 ? `\n\n${chaptersText()}` : '';
   const hs = (PB.data.hashtags || []).join(' ');
-  return `${d}${ch}${hs ? `\n\n${hs}` : ''}`;
+  const cr = typeof soundCredits === 'function' ? soundCredits() : '';
+  return `${d}${ch}${cr ? `\n\n${cr}` : ''}${hs ? `\n\n${hs}` : ''}`;
 }
 
 async function loadPublishFonts() {

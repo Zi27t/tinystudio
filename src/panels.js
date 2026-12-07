@@ -13,7 +13,8 @@ function selectSideTab(name) {
 $$('[data-stab]').forEach((b) => (b.onclick = () => selectSideTab(b.dataset.stab)));
 function selectLibTab(name) {
   $$('#lib-tabs .ptab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
-  ['media', 'elements', 'transitions', 'effects', 'shots', 'progress'].forEach((n) => show($(`#lib-${n}`), n === name));
+  ['media', 'elements', 'transitions', 'effects', 'shots', 'progress', 'audio'].forEach((n) => show($(`#lib-${n}`), n === name));
+  if (name === 'audio' && typeof openSounds === 'function') openSounds();
 }
 $$('#lib-tabs .ptab').forEach((b) => (b.onclick = () => selectLibTab(b.dataset.tab)));
 

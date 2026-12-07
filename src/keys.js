@@ -36,7 +36,10 @@ const ACTIONS = [
   A('export', 'file', 'تصدير…', () => openExportDialog(), ['Ctrl+M'], ['Ctrl+E', 'Ctrl+M']),
   A('exportFrame', 'file', 'تصدير الفريم الحالي (PNG)…', () => openExportDialog('png'), ['Ctrl+Shift+E']),
   A('backups', 'file', 'النسخ الاحتياطية…', () => openBackups(), []),
+  A('exportEpisode', 'file', 'تصدير الحلقة كملف…', () => exportEpisodeFile(), []),
+  A('importEpisode', 'file', 'استيراد حلقة…', () => importEpisodeFile(), []),
   A('queue', 'file', 'طابور التصدير…', () => openQueue(), []),
+  A('autoprod', 'file', 'طابور الإنتاج (Claude يبني بالليل)…', () => openAutoprod(), []),
   A('publish', 'file', 'حزمة النشر…', () => typeof openPublish === 'function' && openPublish(), []),
   A('shorts', 'file', 'صانع الشورتس…', () => typeof openShorts === 'function' && openShorts(), []),
   A('shortcuts', 'file', 'اختصارات الكيبورد…', () => openKeyEditor(), ['Ctrl+Alt+K']),
@@ -44,7 +47,13 @@ const ACTIONS = [
   A('newChannel', 'file', 'قناة جديدة…', () => openNewChannel(), []),
   A('welcome', 'file', 'معالج البداية…', () => openWelcome(0), []),
   A('environment', 'file', 'البيئة (البرامج المطلوبة)…', () => openSettings('env'), []),
-  A('about', 'file', 'حول TinyStudio والتحديثات…', () => openSettings('updates'), []),
+  A('about', 'file', 'حول TinyStudio…', () => openAbout(), []),
+  A('help', 'file', 'مركز المساعدة…', () => openHelp(), ['F1']),
+  A('tour', 'file', 'الجولة التعريفية', () => startTour(), []),
+  A('whatsnew', 'file', 'شنو الجديد بـ 1.0', () => openWhatsNew(), []),
+  A('updates', 'file', 'التحقق من التحديثات…', () => openSettings('updates'), []),
+  A('terms', 'file', 'شروط الاستخدام', () => openHelp('terms'), []),
+  A('privacy', 'file', 'سياسة الخصوصية', () => openHelp('privacy'), []),
   // تعديل
   A('undo', 'edit', 'تراجع', () => undo(), ['Ctrl+Z']),
   A('redo', 'edit', 'إعادة', () => redo(), ['Ctrl+Shift+Z', 'Ctrl+Y']),
@@ -303,12 +312,13 @@ function refreshShortcutLabels() {
 
 // ---------- شريط القوائم ----------
 const MENUS = [
-  ['ملف', ['save', 'import', '-', 'export', 'exportFrame', 'queue', '-', 'publish', 'shorts', '-', 'backups', '-', 'newChannel', 'welcome', 'environment', '-', 'shortcuts', 'settings', 'about']],
+  ['ملف', ['save', 'import', '-', 'export', 'exportFrame', 'queue', 'autoprod', '-', 'publish', 'shorts', '-', 'exportEpisode', 'importEpisode', 'backups', '-', 'newChannel', 'welcome', 'environment', '-', 'shortcuts', 'settings']],
   ['تعديل', ['undo', 'redo', '-', 'cut', 'copy', 'paste', 'pasteInsert', 'pasteAttrs', '-', 'delete', 'rippleDelete', 'duplicate', '-', 'selectAll', 'deselectAll']],
   ['مقطع', ['speed', 'enable', '-', 'link', 'group', 'ungroup', '-', 'nudgeL', 'nudgeR', 'moveUp', 'moveDown', '-', 'selectAt', 'text', { label: 'خفض الموسيقى تحت الصوت', run: () => autoDuck() }, { label: 'حفظ النص كقالب', run: () => saveTextTemplate() }]],
   ['تسلسل', ['addEdit', 'addEditAll', 'trimStart', 'trimEnd', 'extend', '-', 'lift', 'extract', '-', 'transition', 'audioTransition', 'bothTransition', '-', 'snap', 'rippleMode', '-', 'zoomIn', 'zoomOut', 'zoomFit', '-', { label: 'ترجمة تلقائية من الصوت…', run: () => openCaptions() }]],
   ['علامات', ['markIn', 'markOut', 'markClip', 'goIn', 'goOut', 'clearIn', 'clearOut', 'clearIO', '-', 'addMarker', 'nextMarker', 'prevMarker']],
   ['أدوات', ['tSelect', 'tTrack', 'tRipple', 'tRoll', 'tRate', 'tSlip', 'tSlide', 'tRazor', 'tPen', 'tHand', 'tZoom']],
+  ['مساعدة', ['help', 'tour', 'whatsnew', '-', 'shortcuts', 'updates', '-', 'terms', 'privacy', '-', 'about']],
   ['عرض', ['advanced', 'safe', 'maximize', '-', 'ws1', 'ws2', 'ws3', 'ws4', 'ws5', '-', { label: 'الثيم: أسود', run: () => setTheme('black') }, { label: 'الثيم: رصاصي', run: () => setTheme('gray') }, { label: 'الثيم: أبيض', run: () => setTheme('white') }]],
 ];
 function closeMenus() {
@@ -328,7 +338,7 @@ function openMenuBar(btn) {
       const a = typeof it === 'string' ? ACT[it] : it;
       if (!a) return '';
       const k = typeof it === 'string' ? keyOf(it) : '';
-      const off = !studio && !['shortcuts', 'settings', 'newChannel', 'welcome', 'environment', 'about'].includes(a.id) && a.g !== undefined && typeof it === 'string';
+      const off = !studio && !['shortcuts', 'settings', 'newChannel', 'welcome', 'environment', 'importEpisode', 'autoprod', 'about', 'help', 'whatsnew', 'updates', 'terms', 'privacy'].includes(a.id) && a.g !== undefined && typeof it === 'string';
       return `<button data-j="${j}" ${off ? 'disabled' : ''}><span>${esc(a.label)}</span>${k ? `<span class="k">${esc(k)}</span>` : ''}</button>`;
     })
     .join('');

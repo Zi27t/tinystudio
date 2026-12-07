@@ -1115,6 +1115,7 @@ tracksEl.addEventListener('drop', (e) => {
   const item = JSON.parse(raw);
   if (item.kind === 'transition') return dropTransition(item, e);
   if (item.kind === 'effect') return dropEffect(item, e);
+  if (item.kind === 'sound') return typeof dropSound === 'function' && dropSound(item, t, Math.round(frame));
   const clip = clipFromItem(item, Math.round(frame));
   if (!clip) return;
   const okTrack = t && t.kind === kindOf(clip) && !t.locked && !t.main;

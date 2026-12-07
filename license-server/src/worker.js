@@ -75,7 +75,7 @@ export default {
   },
   // نسخة احتياطية يومية
   async scheduled(_event, env, ctx) {
-    ctx.waitUntil(makeBackup(env));
+    ctx.waitUntil(makeBackup(env).then(() => prune(env)));
   },
 };
 
@@ -376,6 +376,15 @@ async function snapshot(env) {
   const all = async (sql) => (await env.DB.prepare(sql).all()).results || [];
   const [codes, devices, sales, settings] = await Promise.all([all('SELECT * FROM codes'), all('SELECT * FROM devices'), all('SELECT * FROM sales'), all('SELECT * FROM settings')]);
   return { app: 'tinystudio-license', v: 2, at: Date.now(), codes, devices, sales, settings };
+}
+// تنظيف دوري (مثل ما مكتوب بسياسة الخصوصية): السجل والتقارير بعد 6 أشهر، والإحصائيات اليومية بعد 400 يوم
+async function prune(env) {
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM log WHERE at < ?').bind(now - 180 * 86400e3),
+    env.DB.prepare('DELETE FROM reports WHERE at < ?').bind(now - 180 * 86400e3),
+    env.DB.prepare('DELETE FROM usage_daily WHERE day < ?').bind(dayKey(now - 400 * 86400e3)),
+  ]);
 }
 async function makeBackup(env) {
   if (!env.BACKUPS) return null;

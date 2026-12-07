@@ -20,6 +20,7 @@
     <div class="spacer"></div>
     <button class="pill upd hidden" id="upd-pill" title="تحديث TinyStudio"><span class="dot"></span><span id="upd-text"></span></button>
     <button class="pill queue hidden" id="queue-pill" title="طابور التصدير"><span class="mini-spin"></span><span id="queue-pill-text"></span></button>
+    <button class="pill queue ap hidden" id="ap-pill" title="طابور الإنتاج: Claude يبني الحلقات ورا بعض"><span class="mini-spin"></span><span id="ap-pill-text"></span></button>
     <button class="pill lic hidden" id="lic-pill" title="اشتراكك: اضغط للتفاصيل"><span class="dot"></span><span id="lic-pill-text"></span></button>
     <button class="pill" id="auth-pill"><span class="dot"></span><span id="auth-text">فحص حساب Claude…</span></button>
     <button class="icon-btn" id="btn-settings" data-icon="settings" title="الإعدادات"></button>
@@ -39,6 +40,8 @@
           <h2>الحلقات</h2>
           <label class="toggle hidden" id="helpers-toggle"><input type="checkbox" id="show-helpers" /> إظهار الأفلام المساعدة</label>
           <div class="spacer"></div>
+          <button class="ghost" id="btn-autoprod" data-icon="layers" data-feat="autoprod" title="Claude يبني كذا حلقة ورا بعض (مثلاً بالليل)">طابور الإنتاج <span class="ap-n hidden" id="btn-autoprod-n"></span></button>
+          <button class="ghost" id="btn-import-ep" data-icon="upload" title="افتح حلقة من ملف .tinystudio">استيراد حلقة</button>
           <button class="primary" id="btn-new" data-icon="plus">حلقة جديدة</button>
         </div>
         <div id="episodes" class="episodes"></div>
@@ -162,6 +165,7 @@
             <button class="ptab" data-tab="elements">عناصر</button>
             <button class="ptab" data-tab="transitions">انتقالات</button>
             <button class="ptab" data-tab="effects" data-feat="effects">مؤثرات</button>
+            <button class="ptab" data-tab="audio">صوتيات</button>
             <button class="ptab" data-tab="shots">اللقطات</button>
             <button class="ptab" data-tab="progress" id="ptab-progress">التقدم</button>
           </div>
@@ -174,6 +178,15 @@
           <div class="pbody hidden" id="lib-effects"><div class="lib-hint">اسحب المؤثر على مقطع بالتايملاين، أو دبل كلك يطبّقه على المحدد</div><div class="elements" id="effects-lib"></div></div>
           <div class="pbody hidden" id="lib-shots"><div class="shotlist" id="shotlist"></div></div>
           <div class="pbody hidden" id="lib-progress"><div class="md" id="progress"></div></div>
+          <div class="pbody hidden snd-panel" id="lib-audio">
+            <div class="snd-head">
+              <div class="snd-seg" id="snd-type"><button type="button" data-t="music" class="on" data-icon="music">موسيقى</button><button type="button" data-t="sfx" data-icon="volume">مؤثرات صوتية</button></div>
+              <input id="snd-q" class="snd-q" placeholder="ابحث بالإنكليزي: calm piano، whoosh…" autocomplete="off" />
+            </div>
+            <div class="snd-chips" id="snd-chips"></div>
+            <div class="snd-list" id="snd-list"></div>
+            <div class="snd-foot"><button type="button" class="small-btn" id="snd-duck" data-icon="volume">خفّض الموسيقى تحت الكلام</button><span class="muted small snd-lic-note" title="كلها برخص تسمح بالاستخدام التجاري والتعديل (CC0 وCC BY وCC BY-SA)، من Jamendo وFreesound وغيرها عن طريق Openverse. الأعمال الي تطلب ذكر صاحبها تنضاف حقوقها تلقائياً لوصف حزمة النشر.">مجانية للاستخدام التجاري ⓘ</span></div>
+          </div>
         </aside>
 
         <!-- التايملاين -->
@@ -285,7 +298,7 @@
           <label class="field ex-wide"><span>اسم الملف</span><input id="ex-name" dir="ltr" /></label>
           <div class="field ex-wide"><span>مجلد الحفظ</span><div class="path-row"><code id="ex-dir"></code><button type="button" id="ex-pick" data-icon="folder">تغيير</button></div></div>
         </div>
-        <div class="ex-checks"><label class="check"><input type="checkbox" id="ex-cache" checked /> استخدم الأجزاء الجاهزة (يعيد بس الي تغيّر)</label><label class="check"><input type="checkbox" id="ex-open" checked /> افتح المجلد لما يخلص</label></div>
+        <div class="ex-checks"><label class="check hidden" id="ex-brand-f" data-feat="brand"><input type="checkbox" id="ex-brand" /> أضف هوية القناة <span class="muted small" id="ex-brand-what"></span></label><label class="check"><input type="checkbox" id="ex-cache" checked /> استخدم الأجزاء الجاهزة (يعيد بس الي تغيّر)</label><label class="check"><input type="checkbox" id="ex-open" checked /> افتح المجلد لما يخلص</label></div>
         <div class="ex-foot"><div class="ex-summary" id="ex-summary"></div><div class="spacer"></div><button class="ghost hidden" id="ex-channel">رندر القناة (الكود)</button><button class="ghost hidden" id="ex-bake">ثبّت المونتاج بالكود</button><button class="ghost" id="ex-queue" data-icon="layers" data-feat="queue">أضف للطابور</button><button class="primary big" id="ex-start" data-icon="download">ابدأ التصدير</button></div>
       </div>
       <div id="ex-progress" class="ex-progress hidden">
@@ -432,6 +445,31 @@
             <label class="field"><span>وصف قصير</span><input id="st-ch-desc" placeholder="شنو تقدم القناة" /></label>
           </div>
           <div class="field"><span>قنوات سابقة</span><div class="recent-list" id="st-recent"></div></div>
+          <div class="brand-box" id="st-brand">
+            <div class="brand-head"><h3>هوية القناة</h3><span class="brand-tag" data-feat="brand">اختياري</span></div>
+            <p class="muted small">شعارك كعلامة مائية، ومقدمة وخاتمة، وأشرطة أسماء بلون قناتك. تنضاف للفيديو المصدَّر بس، والحلقة نفسها ما تتغير.</p>
+            <div class="brand-grid">
+              <div class="brand-prev" id="br-prev"><div class="brand-prev-frame"><img id="br-prev-logo" alt="" class="hidden" /><span class="brand-prev-lt" id="br-prev-lt">اسم الضيف</span></div></div>
+              <div class="brand-fields">
+                <div class="field"><span>الشعار <em>(PNG بخلفية شفافة أفضل)</em></span><div class="path-row"><code id="br-logo">ما محدد</code><button type="button" id="br-logo-pick" data-icon="image">اختيار</button><button type="button" class="ghost hidden" id="br-logo-clear">شيل</button></div></div>
+                <div class="brand-row3">
+                  <label class="field"><span>المكان</span><select id="br-pos"><option value="tr">فوق يمين</option><option value="tl">فوق يسار</option><option value="br">تحت يمين</option><option value="bl">تحت يسار</option></select></label>
+                  <label class="field"><span>الحجم <em id="br-size-v"></em></span><input type="range" id="br-size" min="4" max="25" step="1" /></label>
+                  <label class="field"><span>الوضوح <em id="br-op-v"></em></span><input type="range" id="br-op" min="10" max="100" step="5" /></label>
+                </div>
+              </div>
+            </div>
+            <div class="grid2">
+              <div class="field"><span>المقدمة <em>(فيديو، أو صورة <input type="number" id="br-intro-sec" min="1" max="15" class="br-sec" /> ث)</em></span><div class="path-row"><code id="br-intro">ما محددة</code><button type="button" id="br-intro-pick" data-icon="video">اختيار</button><button type="button" class="ghost hidden" id="br-intro-clear">شيل</button></div></div>
+              <div class="field"><span>الخاتمة <em>(فيديو، أو صورة <input type="number" id="br-outro-sec" min="1" max="20" class="br-sec" /> ث)</em></span><div class="path-row"><code id="br-outro">ما محددة</code><button type="button" id="br-outro-pick" data-icon="video">اختيار</button><button type="button" class="ghost hidden" id="br-outro-clear">شيل</button></div></div>
+            </div>
+            <div class="brand-row3">
+              <label class="field"><span>لون أشرطة الأسماء</span><input type="color" id="br-color" /></label>
+              <label class="field"><span>لون النص</span><input type="color" id="br-text" /></label>
+              <div class="field"><span>&nbsp;</span><small class="muted">أشرطة الأسماء الجاهزة بالمكتبة ← عناصر</small></div>
+            </div>
+            <label class="check"><input type="checkbox" id="br-enabled" /> أضف هوية القناة تلقائياً لكل تصدير <span class="muted small">(تگدر تشيلها من نافذة التصدير)</span></label>
+          </div>
         </section>
 
         <section class="st-page hidden" data-page="env">
@@ -567,6 +605,97 @@
     </form>
   </dialog>
 
+  <!-- طابور الإنتاج -->
+  <dialog id="dlg-autoprod" class="ap-dlg">
+    <div class="dlg">
+      <div class="ap-head"><h2>طابور الإنتاج</h2><span class="ap-state" id="ap-state"></span></div>
+      <p class="muted small">حط كذا حلقة، وClaude يبنيهن ورا بعض بدون ما يوقف للموافقة على الخطة. الحاسبة ما تنام أثناء الشغل، ويوصلك تنبيه بكل حلقة تخلص. خلي TinyStudio مفتوح (تگدر تصغّره). إذا خلص حد Claude، ينتظر لحد ما يتجدد ويكمّل وحده.</p>
+      <div class="ap-list" id="ap-list"></div>
+      <details class="ap-add" open><summary>أضف حلقات</summary><div class="ap-pick" id="ap-pick"></div><div class="ap-add-row"><button type="button" class="small-btn" id="ap-add-sel" data-icon="plus">أضف المحدد للطابور</button></div></details>
+      <div class="dlg-actions"><button type="button" class="primary" id="ap-run" data-icon="play">ابدأ</button><button type="button" class="ghost hidden" id="ap-stop" data-icon="pause">وقّف الطابور</button><div class="spacer"></div><button type="button" class="ghost" id="ap-clear">شيل الي خلصت</button><button type="button" class="ghost" id="ap-close">إغلاق</button></div>
+    </div>
+  </dialog>
+
+  <!-- استيراد حلقة -->
+  <dialog id="dlg-import" class="small-dlg">
+    <div class="dlg">
+      <h2>استيراد حلقة</h2>
+      <div class="imp-card">
+        <div class="imp-ic" data-icon="film"></div>
+        <div><b id="imp-title"></b><div class="muted small" id="imp-meta"></div></div>
+      </div>
+      <p class="muted small">الحلقة تنضاف لحلقاتك كنسخة مستقلة، ويه لقطاتها ومونتاجها وصوتها وملفاتها وسجل Claude. الملف الأصلي يبقى مثل ما هو.</p>
+      <p class="error hidden" id="imp-error"></p>
+      <div class="dlg-actions"><button type="button" class="primary" id="imp-go" data-icon="upload">استيراد وفتح</button><button type="button" class="ghost" id="imp-cancel">إلغاء</button></div>
+    </div>
+  </dialog>
+
+  <!-- مركز المساعدة -->
+  <dialog id="dlg-help" class="help-dlg">
+    <div class="help-wrap">
+      <aside class="help-side">
+        <div class="help-head"><b>مركز المساعدة</b><span class="muted small">F1</span></div>
+        <input id="help-q" class="help-q" placeholder="ابحث: تصدير، شورتس، حدود…" autocomplete="off" />
+        <nav id="help-nav" class="help-nav"></nav>
+        <button type="button" class="small-btn help-tour-btn" id="help-tour" data-icon="target">الجولة التعريفية</button>
+      </aside>
+      <div class="help-main">
+        <article id="help-body" class="help-body"></article>
+        <div class="dlg-actions"><button type="button" class="ghost" id="help-close">إغلاق</button></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- حول TinyStudio -->
+  <dialog id="dlg-about" class="small-dlg about-dlg">
+    <div class="dlg about">
+      <img src="assets/icon.png" class="about-logo" alt="" />
+      <h2>TinyStudio</h2>
+      <div class="muted" id="about-ver"></div>
+      <p class="about-desc">استوديو فيديو عربي: Claude يبني الحلقات، وأنت تعدّلها بمونتاج احترافي.</p>
+      <div class="about-lic small" id="about-lic"></div>
+      <div class="about-links">
+        <button type="button" id="about-help" data-icon="note">مركز المساعدة</button>
+        <button type="button" id="about-updates" data-icon="download">التحديثات</button>
+        <button type="button" id="about-terms" data-icon="file">شروط الاستخدام</button>
+        <button type="button" id="about-privacy" data-icon="lock">سياسة الخصوصية</button>
+      </div>
+      <p class="muted small about-foot">© 2026 TinyStudio. مبني على Electron وRemotion وClaude Agent SDK. Claude علامة تجارية لشركة Anthropic.</p>
+      <div class="dlg-actions"><button type="button" class="primary" id="about-close">إغلاق</button></div>
+    </div>
+  </dialog>
+
+  <!-- أهلاً بـ TinyStudio 1.0 -->
+  <div id="w10" class="w10 hidden" role="dialog" aria-modal="true" aria-label="أهلاً بـ TinyStudio 1.0">
+    <div class="w10-bg"><i class="o1"></i><i class="o2"></i><i class="o3"></i></div>
+    <div class="w10-box">
+      <button type="button" class="w10-skip" id="w10-skip">تخطي</button>
+      <div class="w10-logo"><span class="w10-ring"></span><span class="w10-ring r2"></span><img src="assets/icon.png" alt="" /></div>
+      <div class="w10-badge">النسخة الرسمية الأولى</div>
+      <h1 class="w10-h">أهلاً بـ <b>TinyStudio 1.0</b></h1>
+      <p class="w10-sub">مو بيتا بعد. هذا الي ينتظرك:</p>
+      <div class="w10-stage" id="w10-stage"><div class="w10-track" id="w10-track"></div></div>
+      <div class="w10-nav">
+        <button type="button" class="w10-arrow" id="w10-prev" aria-label="السابق">→</button>
+        <div class="w10-dots" id="w10-dots"></div>
+        <button type="button" class="w10-arrow" id="w10-next" aria-label="التالي">←</button>
+      </div>
+      <button type="button" class="primary w10-go" id="w10-go">يلا نبدي</button>
+    </div>
+  </div>
+
+  <!-- الجولة التعريفية -->
+  <div id="tour" class="tour hidden">
+    <div class="tour-dim" id="tour-dim"></div>
+    <div class="tour-spot" id="tour-spot"></div>
+    <div class="tour-tip" id="tour-tip">
+      <div class="tour-n" id="tour-n"></div>
+      <h3 id="tour-title"></h3>
+      <p id="tour-text"></p>
+      <div class="tour-actions"><button type="button" class="ghost small-btn" id="tour-skip">إنهاء الجولة</button><div class="spacer"></div><button type="button" class="ghost small-btn" id="tour-back">رجوع</button><button type="button" class="primary small-btn" id="tour-next">التالي</button></div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
   <script src="core.js"></script>
   <script src="timeline.js"></script>
@@ -580,6 +709,11 @@
   <script src="app.js"></script>
   <script src="setup.js"></script>
   <script src="production.js"></script>
+  <script src="share.js"></script>
+  <script src="sounds.js"></script>
+  <script src="brand.js"></script>
+  <script src="autoprod.js"></script>
+  <script src="onboarding.js"></script>
   <script src="keys.js"></script>
 </body>
 </html>

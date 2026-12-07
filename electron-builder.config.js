@@ -32,6 +32,8 @@ module.exports = {
     onlyLoadAppFromAsar: true,
   },
   electronLanguages: ['ar', 'en-US'],
+  // ملفات الحلقات المنقولة: دبل كلك يفتحها بـ TinyStudio
+  fileAssociations: [{ ext: 'tinystudio', name: 'TinyStudio.Episode', description: 'حلقة TinyStudio', icon: 'build/icon.ico', role: 'Editor' }],
   win: {
     target: [{ target: 'nsis', arch: ['x64'] }],
     icon: 'build/icon.ico',

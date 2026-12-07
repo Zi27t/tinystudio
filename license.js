@@ -290,4 +290,5 @@ function init(cb) {
   timers.push(setInterval(() => refresh(), 30 * 60e3));
 }
 
-module.exports = { setUsageHook, report, init, ok, has, status, activate, check, deactivate, info: () => getInfo(), enforced: () => ENFORCED, verCmp };
+const server = () => String(cfg.server || '').replace(/\/$/, '');
+module.exports = { server, setUsageHook, report, init, ok, has, status, activate, check, deactivate, info: () => getInfo(), enforced: () => ENFORCED, verCmp };

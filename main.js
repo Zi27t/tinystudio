@@ -1,6 +1,6 @@
 // TinyStudio 0.2: العملية الرئيسية
 // وضعين: «استوديو القناة» (القناة بيها محرك وأفلام وخط إنتاج: نشتغل داخلها) و«مستقل» (مشاريع TinyStudio)
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage, Notification, net, powerSaveBlocker } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -20,10 +20,24 @@ const license = require('./license');
 const queue = require('./lib/queue');
 const aiquick = require('./lib/aiquick');
 const shorts = require('./lib/shorts');
+const transfer = require('./lib/transfer');
 
 let win = null;
 // للتجربة: مجلد إعدادات منفصل (يشتغل مثل جهاز صديق جديد بدون ما يلمس إعداداتك)
 if (process.env.TS_USER_DATA) app.setPath('userData', process.env.TS_USER_DATA);
+
+// نسخة وحدة من البرنامج: فتح ملف .tinystudio والبرنامج شغال يوصل للنسخة المفتوحة
+const episodeFileArg = (argv) => (argv || []).find((a) => /\.tinystudio$/i.test(String(a)) && fs.existsSync(a)) || null;
+let pendingImport = episodeFileArg(process.argv);
+if (!app.requestSingleInstanceLock()) app.exit(0);
+app.on('second-instance', (_e, argv) => {
+  const f = episodeFileArg(argv);
+  if (f) (pendingImport = f), send('transfer:request');
+  if (win && !win.isDestroyed()) {
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  }
+});
 
 // ---------- الإعدادات ----------
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
@@ -191,7 +205,8 @@ function closeEpisode() {
       w && w.close();
     } catch {}
   });
-  current.session && current.session.close();
+  // جلسة طابور الإنتاج تكمّل بالخلفية حتى لو سكّرت الحلقة
+  if (current.session && !(AP.cur && AP.cur.session === current.session)) current.session.close();
   preview.close();
   engine.cancelRender();
   exporter.cancel();
@@ -199,7 +214,7 @@ function closeEpisode() {
 }
 
 function makeSession(opts) {
-  return new ClaudeSession({
+  const s = new ClaudeSession({
     getSettings: runtimeSettings,
     engineRoot: settings.projectsRoot,
     channel: profile,
@@ -211,10 +226,232 @@ function makeSession(opts) {
       }
       appendLog(e);
       send('claude:event', e);
+      apObserve(s, e);
     },
-    onState: (s) => send('claude:state', s),
+    onState: (st) => {
+      send('claude:state', st);
+      apObserveState(s, st);
+    },
     ...opts,
   });
+  return s;
+}
+
+// ---------- طابور الإنتاج: Claude يبني كذا حلقة ورا بعض (بالليل) ----------
+// كل حلقة بجلسة Claude خاصة بالخلفية، بدون توقف للموافقة على الخطة. إذا فتحت الحلقة أثناء الشغل، الواجهة تاخذ نفس الجلسة
+const AP = { jobs: [], running: false, cur: null, blocker: null, doneThisRun: 0, retryTimer: null };
+// للتجربة بنسخة التطوير بس: جلسة وهمية بدون توكنز
+const APSession = !app.isPackaged && process.env.TS_FAKE_CLAUDE ? require('./lib/fake-claude').FakeSession : ClaudeSession;
+const apFile = () => path.join(app.getPath('userData'), 'autoprod.json');
+const AP_MAX_TURNS = 40;
+function apLoad() {
+  try {
+    AP.jobs = JSON.parse(fs.readFileSync(apFile(), 'utf8')).jobs || [];
+  } catch {
+    AP.jobs = [];
+  }
+  for (const j of AP.jobs) if (j.state === 'running' || j.state === 'waiting') j.state = 'pending';
+}
+function apSave() {
+  try {
+    fs.writeFileSync(apFile(), JSON.stringify({ jobs: AP.jobs }, null, 1));
+  } catch {}
+}
+function apState() {
+  return { running: AP.running, cur: AP.cur ? AP.cur.id : null, jobs: AP.jobs.map((j) => ({ ...j })) };
+}
+function apPush() {
+  apSave();
+  send('autoprod:status', apState());
+}
+const apDir = (id) => path.join(episodesRoot(), 'projects', path.basename(String(id)));
+// مجلد الحلقة ينحفظ وقت الإضافة (لو بدلت القناة والطابور شغال)
+const jobDir = (job) => job.dir || apDir(job.id);
+function apProgress(job) {
+  const m = projects.readManifest(jobDir(job)) || {};
+  const shots = Array.isArray(m.shots) ? m.shots : [];
+  job.total = shots.length;
+  job.done = shots.filter((s) => s.status === 'done').length;
+  if (m.title) job.title = m.title;
+}
+function apLog(job, e) {
+  try {
+    const f = path.join(jobDir(job), '.tinystudio', 'log.jsonl');
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.appendFileSync(f, JSON.stringify({ t: Date.now(), ...e }) + '\n');
+  } catch {}
+}
+function apSay(job, text, display) {
+  const entry = { type: 'user', kind: 'طابور الإنتاج', display: display || text };
+  const ui = current && current.session === AP.cur.session;
+  if (ui) appendLog(entry), send('claude:event', entry);
+  else apLog(job, entry);
+  AP.cur.session.send(text).catch(() => {});
+}
+const AP_RULES = 'هذا إنتاج تلقائي من «طابور الإنتاج» والمستخدم مو موجود: لا توقف تسأل ولا تنتظر موافقة على الخطة. إذا شي ناقص أو مو واضح، اختار الحل الأنسب وكمّل، واكتب ملاحظة قصيرة بالـ PROGRESS أو بآخر رسالة.';
+function apStart(job) {
+  const dir = jobDir(job);
+  if (!projects.readManifest(dir)) return apFinish(job, 'failed', 'ما لگيت الحلقة');
+  apProgress(job);
+  job.state = 'running';
+  job.started = job.started || Date.now();
+  job.turns = 0;
+  job.stall = 0;
+  job.errors = 0;
+  job.note = '';
+  job.lastDone = job.done;
+  job.lastTotal = job.total;
+  let session;
+  if (current && current.mode === 'standalone' && current.dir === dir) session = current.session;
+  else {
+    const title = (projects.readManifest(dir) || {}).title || job.id;
+    session = new APSession({
+      getSettings: () => ({ ...runtimeSettings(), approvePlan: false }),
+      engineRoot: settings.projectsRoot,
+      channel: profile,
+      mode: 'standalone',
+      projectDir: dir,
+      metaDir: path.join(dir, '.tinystudio'),
+      title,
+      channelSkills: syncChannelSkills(dir),
+      fonts: projectFonts(dir).map((f) => f.family),
+      onEvent: (e) => {
+        if (e.type === 'result' && e.turnUsage) addUsage({ ...e.turnUsage, msgs: 1 });
+        const ui = current && current.session === session;
+        if (ui) appendLog(e), send('claude:event', e);
+        else apLog(job, e);
+        apObserve(session, e);
+      },
+      onState: (st) => {
+        if (current && current.session === session) send('claude:state', st);
+        apObserveState(session, st);
+      },
+    });
+  }
+  AP.cur = { id: job.id, job, session, owned: !(current && current.session === session) };
+  track('autoprod');
+  apPush();
+  const first = job.total
+    ? `كمّل إنتاج الحلقة «${job.title}» من وين ما وقفت لحد ما تخلص كل اللقطات (خلص ${job.done} من ${job.total}). ${AP_RULES}`
+    : `ابدأ إنتاج الحلقة «${job.title}»: اقرأ تعليمات القناة والسكربت، واكتب خطة اللقطات في tinystudio.json، وبعدين ابنِ كل اللقطات وحدة وحدة لحد ما تخلص الحلقة كلها. ${AP_RULES}`;
+  apSay(job, first, job.total ? 'كمّل الحلقة (طابور الإنتاج)' : 'ابدأ الإنتاج (طابور الإنتاج)');
+}
+function apObserve(session, e) {
+  if (!AP.cur || AP.cur.session !== session) return;
+  const job = AP.cur.job;
+  if (e.type === 'error' || (e.type === 'result' && e.isError)) {
+    const text = String(e.text || '');
+    if (e.needsLogin) return apFinish(job, 'failed', 'Claude يحتاج تسجيل دخول (الإعدادات ← حساب Claude)');
+    // خلص حد الاستخدام: ننتظر لحد ما يتجدد ونكمّل
+    if (/limit|usage|rate|quota|overloaded|529/i.test(text)) return apWaitLimit(job, text);
+    job.errors = (job.errors || 0) + 1;
+    if (job.errors >= 3) return apFinish(job, 'failed', text.slice(0, 160) || 'خطأ من Claude');
+    clearTimeout(AP.retryTimer);
+    AP.retryTimer = setTimeout(() => AP.cur && AP.cur.job === job && apSay(job, `كمّل إنتاج الحلقة. ${AP_RULES}`, 'كمّل (بعد خطأ)'), 30e3);
+    return;
+  }
+  if (e.type !== 'result') return;
+  apProgress(job);
+  if (job.total > 0 && job.done >= job.total) return apFinish(job, 'done');
+  const progressed = job.total > (job.lastTotal || 0) || job.done > (job.lastDone || 0);
+  job.lastTotal = job.total;
+  job.lastDone = job.done;
+  job.stall = progressed ? 0 : (job.stall || 0) + 1;
+  job.turns = (job.turns || 0) + 1;
+  if (job.stall >= 3) return apFinish(job, 'failed', `Claude وقف بدون تقدّم (خلص ${job.done} من ${job.total || '؟'} لقطة). افتح الحلقة وشوف آخر رسالة.`);
+  if (job.turns >= AP_MAX_TURNS) return apFinish(job, 'failed', 'طالت هواية بدون ما تخلص');
+  apPush();
+  const left = job.total - job.done;
+  apSay(job, job.total ? `كمّل: باقي ${left} لقطة من ${job.total}. ابنِ الي بعدها وكمّل لحد الأخير. ${AP_RULES}` : `اكتب خطة اللقطات وكمّل البناء. ${AP_RULES}`, job.total ? `كمّل (باقي ${left} لقطة)` : 'كمّل');
+}
+function apObserveState(session, st) {
+  if (!AP.cur || AP.cur.session !== session) return;
+  // المستخدم وگّف Claude بنفسه من الحلقة
+  if (st === 'paused') apFinish(AP.cur.job, 'stopped', 'وگّفته من الحلقة');
+}
+function apWaitLimit(job, text) {
+  job.state = 'waiting';
+  job.note = 'خلص حد استخدام Claude. ينتظر لحد ما يتجدد ويكمّل وحده.';
+  job.waitSince = job.waitSince || Date.now();
+  apPush();
+  clearTimeout(AP.retryTimer);
+  if (Date.now() - job.waitSince > 12 * 3600e3) return apFinish(job, 'failed', 'حد استخدام Claude ما تجدد خلال 12 ساعة');
+  AP.retryTimer = setTimeout(async () => {
+    if (!AP.cur || AP.cur.job !== job) return;
+    let lim = null;
+    try {
+      lim = await claudeLimits(true);
+    } catch {}
+    const full = lim && ((lim.session && lim.session.pct >= 100) || (lim.week && lim.week.pct >= 100));
+    if (full) return apWaitLimit(job, text);
+    job.state = 'running';
+    job.note = '';
+    job.waitSince = null;
+    apPush();
+    apSay(job, `كمّل إنتاج الحلقة من وين ما وقفت. ${AP_RULES}`, 'كمّل (تجدد الحد)');
+  }, !app.isPackaged && process.env.TS_FAKE_RETRY ? +process.env.TS_FAKE_RETRY : 20 * 60e3);
+}
+function apFinish(job, state, note = '') {
+  clearTimeout(AP.retryTimer);
+  job.state = state;
+  job.note = note;
+  job.finished = Date.now();
+  if (AP.cur && AP.cur.job === job) {
+    const { session, owned } = AP.cur;
+    AP.cur = null;
+    // الجلسة مالت الخلفية تتسكر، إلا إذا الحلقة مفتوحة بالواجهة (تكمل وياها)
+    if (owned && !(current && current.session === session)) session.close();
+  }
+  if (state === 'done') {
+    AP.doneThisRun++;
+    track('autoprod_done');
+    const left = AP.jobs.filter((j) => j.state === 'pending').length;
+    notify(`خلصت حلقة «${job.title}»`, left ? `باقي ${left} بطابور الإنتاج` : 'افتحها وراجعها وصدّرها', null);
+  } else if (state === 'failed') notify(`ما كملت حلقة «${job.title}»`, note.slice(0, 120));
+  apPush();
+  if (AP.running && state !== 'stopped') setTimeout(apNext, 1500);
+  else if (state === 'stopped') apStop();
+}
+function apNext() {
+  if (!AP.running || AP.cur) return;
+  const job = AP.jobs.find((j) => j.state === 'pending');
+  if (!job) {
+    const n = AP.doneThisRun;
+    apStop();
+    if (n) notify('طابور الإنتاج خلص', `${n === 1 ? 'حلقة وحدة جاهزة' : n === 2 ? 'حلقتين جاهزات' : `${n} حلقات جاهزة`} للمراجعة`);
+    return;
+  }
+  apStart(job);
+}
+function apRun() {
+  if (AP.running) return apState();
+  if (studioMode()) throw new Error('studio');
+  if (!AP.jobs.some((j) => j.state === 'pending')) throw new Error('empty');
+  AP.running = true;
+  AP.doneThisRun = 0;
+  // الحاسبة ما تنام والطابور شغال
+  if (AP.blocker == null) AP.blocker = powerSaveBlocker.start('prevent-app-suspension');
+  apNext();
+  apPush();
+  return apState();
+}
+function apStop() {
+  AP.running = false;
+  clearTimeout(AP.retryTimer);
+  if (AP.cur) {
+    const { job, session, owned } = AP.cur;
+    AP.cur = null;
+    if (job.state === 'running' || job.state === 'waiting') (job.state = 'pending'), (job.note = 'انوگف قبل ما يخلص');
+    if (owned && !(current && current.session === session)) session.close();
+    else session.interrupt().catch(() => {});
+  }
+  if (AP.blocker != null) {
+    try {
+      powerSaveBlocker.stop(AP.blocker);
+    } catch {}
+    AP.blocker = null;
+  }
+  apPush();
 }
 
 // حلقة جديدة بوضع الاستوديو: أول ما Claude يختار الـ slug نربط الجلسة بالفيلم
@@ -328,7 +565,8 @@ async function openStandalone(id) {
   if (!manifest) throw new Error('ما لگيت المشروع');
   const pfonts = projectFonts(dir);
   current = { mode: 'standalone', id, dir, title: manifest.title, watchers: [], logFile: path.join(dir, '.tinystudio', 'log.jsonl') };
-  current.session = makeSession({ mode: 'standalone', projectDir: dir, metaDir: path.join(dir, '.tinystudio'), title: manifest.title, channelSkills: syncChannelSkills(dir), fonts: pfonts.map((f) => f.family) });
+  if (AP.cur && AP.cur.job.dir === dir) current.session = AP.cur.session;
+  else current.session = makeSession({ mode: 'standalone', projectDir: dir, metaDir: path.join(dir, '.tinystudio'), title: manifest.title, channelSkills: syncChannelSkills(dir), fonts: pfonts.map((f) => f.family) });
   current.watchers.push(
     watchFile(dir, ['tinystudio.json'], () => {
       const m = projects.readManifest(dir);
@@ -413,6 +651,228 @@ function registerIpc() {
     return publicSettings();
   });
 
+  // ---------- طابور الإنتاج ----------
+  ipcMain.handle('autoprod:state', () => apState());
+  ipcMain.handle('autoprod:add', (_e, ids) => {
+    requireFeature('autoprod');
+    if (studioMode()) throw new Error('studio');
+    let n = 0;
+    for (const id of [].concat(ids || [])) {
+      const dir = apDir(id);
+      const m = projects.readManifest(dir);
+      if (!m || AP.jobs.some((j) => j.id === id && (j.state === 'pending' || j.state === 'running' || j.state === 'waiting'))) continue;
+      AP.jobs = AP.jobs.filter((j) => j.id !== id);
+      const job = { id: path.basename(String(id)), dir, title: m.title || id, state: 'pending', added: Date.now() };
+      apProgress(job);
+      AP.jobs.push(job);
+      n++;
+    }
+    apPush();
+    return { ...apState(), added: n };
+  });
+  ipcMain.handle('autoprod:remove', (_e, id) => {
+    if (AP.cur && AP.cur.id === id) apStop();
+    AP.jobs = AP.jobs.filter((j) => j.id !== id);
+    apPush();
+    return apState();
+  });
+  ipcMain.handle('autoprod:clear', () => {
+    AP.jobs = AP.jobs.filter((j) => j.state === 'pending' || j.state === 'running' || j.state === 'waiting');
+    apPush();
+    return apState();
+  });
+  ipcMain.handle('autoprod:move', (_e, { id, dir }) => {
+    const i = AP.jobs.findIndex((j) => j.id === id);
+    const k = i + (dir < 0 ? -1 : 1);
+    if (i >= 0 && k >= 0 && k < AP.jobs.length) [AP.jobs[i], AP.jobs[k]] = [AP.jobs[k], AP.jobs[i]];
+    apPush();
+    return apState();
+  });
+  ipcMain.handle('autoprod:run', () => {
+    requireFeature('autoprod');
+    return apRun();
+  });
+  ipcMain.handle('autoprod:stop', () => {
+    apStop();
+    return apState();
+  });
+
+  // ---------- هوية القناة (شعار، مقدمة وخاتمة، ألوان أشرطة الأسماء): لكل قناة إعداداتها ----------
+  const BRAND_DEF = { enabled: false, logo: '', pos: 'tr', size: 10, opacity: 85, intro: '', introKind: '', introSec: 3, outro: '', outroKind: '', outroSec: 4, color: '#e5a84f', text: '#ffffff' };
+  const brandKey = () => settings.channelDir || '-';
+  const brandOf = () => ({ ...BRAND_DEF, ...((settings.brands || {})[brandKey()] || {}) });
+  const brandDir = () => path.join(app.getPath('userData'), 'brand');
+  ipcMain.handle('brand:get', () => {
+    const b = brandOf();
+    for (const k of ['logo', 'intro', 'outro']) {
+      if (!b[k]) continue;
+      if (fs.existsSync(b[k])) preview.allow([b[k]]);
+      else b[`${k}Missing`] = true;
+    }
+    return b;
+  });
+  ipcMain.handle('brand:set', (_e, patch = {}) => {
+    if (patch.enabled) requireFeature('brand');
+    const b = brandOf();
+    for (const k of Object.keys(BRAND_DEF)) if (k in patch) b[k] = patch[k];
+    b.size = Math.max(4, Math.min(25, +b.size || 10));
+    b.opacity = Math.max(10, Math.min(100, +b.opacity || 85));
+    if (!['tr', 'tl', 'br', 'bl'].includes(b.pos)) b.pos = 'tr';
+    settings.brands = { ...(settings.brands || {}), [brandKey()]: b };
+    saveSettings();
+    return b;
+  });
+  // الملف ينسخ لمجلد البرنامج حتى لو انحذف أو تحرك الأصلي يبقى يشتغل
+  ipcMain.handle('brand:pick', async (_e, kind) => {
+    const logo = kind === 'logo';
+    const r = await dialog.showOpenDialog(win, {
+      title: logo ? 'اختار شعار القناة' : kind === 'intro' ? 'اختار المقدمة' : 'اختار الخاتمة',
+      filters: logo ? [{ name: 'صورة', extensions: ['png', 'webp', 'svg', 'jpg', 'jpeg'] }] : [{ name: 'فيديو أو صورة', extensions: ['mp4', 'mov', 'webm', 'mkv', 'png', 'jpg', 'jpeg', 'webp'] }],
+      properties: ['openFile'],
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const src = r.filePaths[0];
+    const isVid = /\.(mp4|mov|webm|mkv)$/i.test(src);
+    if (fs.statSync(src).size > 400e6) throw new Error('الملف كبير هواية (أكثر من 400MB)');
+    fs.mkdirSync(brandDir(), { recursive: true });
+    const dest = path.join(brandDir(), `${kind}-${Date.now()}${path.extname(src).toLowerCase()}`);
+    fs.copyFileSync(src, dest);
+    const sec = isVid ? await media.duration(dest).catch(() => 0) : 0;
+    preview.allow([dest]);
+    return { path: dest, kind: isVid ? 'video' : 'image', sec, name: path.basename(src) };
+  });
+
+  // ---------- مكتبة الصوتيات المجانية (Openverse عن طريق سيرفر الاشتراكات) ----------
+  const soundDir = () => path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'TinyStudio', 'sounds');
+  const soundFile = (item) => {
+    const url = String((item && item.url) || '');
+    if (!/^https:\/\//i.test(url)) throw new Error('bad_url');
+    const ext = (/\.(mp3|wav|ogg|oga|flac|m4a|aac)(?:$|[?#])/i.exec(url) || [0, 'mp3'])[1].toLowerCase();
+    const id = crypto.createHash('sha1').update(url).digest('hex').slice(0, 16);
+    return path.join(soundDir(), `${id}.${ext}`);
+  };
+  // البحث مباشرة من جهاز المستخدم (كل جهاز عنده حد Openverse الخاص بيه)، وإذا ما رد فعن طريق السيرفر
+  const soundCache = new Map();
+  async function openverse(q, type, page) {
+    const p = new URLSearchParams({ page_size: '20', page: String(page), mature: 'false' });
+    if (q) p.set('q', q);
+    if (type === 'sfx') p.set('source', 'freesound'), p.set('license', 'cc0,by');
+    else p.set('category', 'music'), p.set('license', 'cc0,by,by-sa,pdm');
+    const r = await net.fetch(`https://api.openverse.org/v1/audio/?${p}`, { headers: { 'user-agent': `TinyStudio/${app.getVersion()} (https://github.com/Zi27t/tinystudio-releases)` } });
+    if (!r.ok) throw new Error(r.status === 429 ? 'too_many' : `source ${r.status}`);
+    const j = await r.json();
+    const cut = (s, n) => String(s == null ? '' : s).slice(0, n);
+    return {
+      total: j.result_count || 0,
+      pages: j.page_count || 0,
+      results: (j.results || []).map((x) => ({ id: x.id, title: cut(x.title, 120), creator: cut(x.creator, 80), license: x.license, version: x.license_version, duration: x.duration || 0, url: x.url, page: x.foreign_landing_url, provider: x.provider })).filter((x) => /^https:\/\//.test(x.url || '')),
+    };
+  }
+  ipcMain.handle('sounds:search', async (_e, { q, type, page }) => {
+    q = String(q || '').trim().slice(0, 80);
+    type = type === 'sfx' ? 'sfx' : 'music';
+    page = Math.max(1, Math.min(20, +page || 1));
+    const key = `${type}|${q.toLowerCase()}|${page}`;
+    const hit = soundCache.get(key);
+    if (hit && Date.now() - hit.at < 3600e3) return hit.data;
+    let data;
+    try {
+      data = await openverse(q, type, page);
+    } catch (e1) {
+      let r;
+      try {
+        r = await net.fetch(`${license.server()}/api/audio?${new URLSearchParams({ q, type, page: String(page) })}`, { headers: { 'user-agent': `TinyStudio/${app.getVersion()}` } });
+      } catch {
+        throw new Error(/too_many/.test(e1.message) ? 'too_many' : /source/.test(e1.message) ? 'source' : 'offline');
+      }
+      if (!r.ok) throw new Error(r.status === 429 || /too_many/.test(e1.message) ? 'too_many' : 'source');
+      data = await r.json();
+    }
+    if (soundCache.size > 200) soundCache.clear();
+    soundCache.set(key, { at: Date.now(), data });
+    if (page === 1) track('library');
+    return data;
+  });
+  const soundBusy = new Map();
+  ipcMain.handle('sounds:get', async (_e, { item, fps }) => {
+    const file = soundFile(item);
+    if (!fs.existsSync(file)) {
+      if (!soundBusy.has(file))
+        soundBusy.set(
+          file,
+          (async () => {
+            const r = await net.fetch(String(item.url), { headers: { 'user-agent': `TinyStudio/${app.getVersion()}` } });
+            if (!r.ok) throw new Error(`download ${r.status}`);
+            const type = String(r.headers.get('content-type') || '');
+            if (/text\/html|application\/json/i.test(type)) throw new Error('not_audio');
+            if (+r.headers.get('content-length') > 80e6) throw new Error('too_big');
+            const buf = Buffer.from(await r.arrayBuffer());
+            if (buf.length > 80e6 || buf.length < 1000) throw new Error(buf.length < 1000 ? 'not_audio' : 'too_big');
+            fs.mkdirSync(soundDir(), { recursive: true });
+            fs.writeFileSync(`${file}.part`, buf);
+            fs.renameSync(`${file}.part`, file);
+          })().finally(() => soundBusy.delete(file)),
+        );
+      await soundBusy.get(file);
+    }
+    preview.allow([file]);
+    const sec = await media.duration(file).catch(() => 0);
+    const name = `${projects.safeName(item.title || 'sound').slice(0, 60)}${path.extname(file)}`;
+    return { path: file, dur: Math.max(1, Math.round((sec || (item.duration || 0) / 1000 || 5) * (fps || 30))), sec, name };
+  });
+
+  // ---------- نقل الحلقات (.tinystudio) ----------
+  const epDirOf = (id) => {
+    if (studioMode() && !String(id).startsWith('ep-')) throw new Error('studio');
+    const dir = path.join(episodesRoot(), 'projects', path.basename(String(id)));
+    if (!fs.existsSync(path.join(dir, 'tinystudio.json'))) throw new Error('ما لگيت الحلقة');
+    return dir;
+  };
+  const isEpisodeFile = (f) => typeof f === 'string' && /\.(tinystudio|zip)$/i.test(f) && fs.existsSync(f);
+  ipcMain.handle('transfer:export', async (_e, id) => {
+    const dir = epDirOf(id);
+    const m = projects.readManifest(dir) || {};
+    const r = await dialog.showSaveDialog(win, {
+      title: 'تصدير الحلقة كملف',
+      defaultPath: path.join(app.getPath('documents'), `${projects.safeName(m.title || id)}.tinystudio`),
+      filters: [{ name: 'حلقة TinyStudio', extensions: ['tinystudio'] }],
+    });
+    if (r.canceled || !r.filePath) return { canceled: true };
+    const out = /\.tinystudio$/i.test(r.filePath) ? r.filePath : `${r.filePath}.tinystudio`;
+    const res = await transfer.exportEpisode({ dir, out, version: app.getVersion() });
+    track('transfer_out');
+    shell.showItemInFolder(out);
+    return res;
+  });
+  ipcMain.handle('transfer:pick', async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'استيراد حلقة', filters: [{ name: 'حلقة TinyStudio', extensions: ['tinystudio', 'zip'] }], properties: ['openFile'] });
+    return r.canceled ? null : r.filePaths[0] || null;
+  });
+  ipcMain.handle('transfer:peek', async (_e, file) => {
+    if (!isEpisodeFile(file)) throw new Error('هذا مو ملف حلقة TinyStudio');
+    return { ...(await transfer.peek(file)), size: fs.statSync(file).size, name: path.basename(file) };
+  });
+  ipcMain.handle('transfer:import', async (_e, file) => {
+    if (!isEpisodeFile(file)) throw new Error('هذا مو ملف حلقة TinyStudio');
+    if (studioMode()) throw new Error('studio');
+    const r = await transfer.importEpisode({ file, projectsDir: path.join(episodesRoot(), 'projects') });
+    track('transfer_in');
+    return r;
+  });
+  ipcMain.handle('transfer:pending', () => {
+    const f = pendingImport;
+    pendingImport = null;
+    return f;
+  });
+
+  ipcMain.handle('app:legal', (_e, name) => {
+    if (!['terms', 'privacy'].includes(name)) return '';
+    try {
+      return fs.readFileSync(path.join(__dirname, 'src', 'legal', `${name}.md`), 'utf8');
+    } catch {
+      return '';
+    }
+  });
   ipcMain.handle('app:state', () => ({ settings: publicSettings(), channel: publicProfile(), mode: modeName(), version: app.getVersion(), packaged: app.isPackaged }));
   ipcMain.handle('channel:scan', () => {
     scanChannel();
@@ -684,6 +1144,8 @@ function registerIpc() {
     if (queue.busy()) return { ok: false, log: 'طابور التصدير شغال هسه. انتظره يخلص، أو وگّفه من نافذة الطابور.' };
     const ext = { h264: 'mp4', h265: 'mp4', prores: 'mov', vp9: 'webm', gif: 'gif', mp3: 'mp3', wav: 'wav', png: 'png', jpeg: 'jpg' }[options.format] || 'mp4';
     const out = path.join(dir, `${projects.safeName(name || 'episode')}.${ext}`);
+    // ملفات هوية القناة (شعار، مقدمة) تنضاف للتصدير بس، فنسمح بيها هنا
+    preview.allow(edl.mediaOf(e));
     const r = await queue.exportOne({ target: current.target, edl: e, fonts: current.fonts || [], mediaBase: preview.base, out, options }, (p) => send('export:progress', p));
     if (r.ok && !win.isFocused()) notify('خلص التصدير', path.basename(out), out);
     if (!r.ok && !r.cancelled) reportError('export', { message: `فشل التصدير (${options.format || 'h264'})`, stack: String(r.log || '').slice(-3000) }, JSON.stringify({ format: options.format, scale: options.scale, encoder: options.encoder, mode: current.target.kind }));
@@ -822,6 +1284,7 @@ function registerIpc() {
     // اسمين متشابهين بالطابور: نضيف رقم
     const taken = new Set(queue.state().jobs.map((j) => j.out.toLowerCase()));
     for (let i = 2; taken.has(out.toLowerCase()); i++) out = path.join(dir, `${projects.safeName(name || 'episode')}-${i}.${ext}`);
+    preview.allow(edl.mediaOf(e));
     return queue.add({ target: current.target, edl: e, fonts: current.fonts || [], mediaBase: preview.base, out, options, title: String(title || current.title || '').slice(0, 120), label: String(label || '').slice(0, 60) });
   });
   ipcMain.handle('queue:state', () => queue.state());
@@ -1019,7 +1482,7 @@ function requireFeature(f) {
   if (!license.has(f)) throw new Error(`feature_locked:${f}:${FEATURE_NAMES[f] || f}`);
 }
 // بدون اشتراك فعّال: تنفتح صفحة التفعيل بس، وكل أوامر البرنامج (غير التفعيل والتحديث) ترجع خطأ
-const GATE_OPEN = new Set(['usage:track', 'app:mark', 'app:recovery', 'report:error', 'report:answer', 'win:chrome', 'license:status', 'license:activate', 'license:check', 'license:deactivate', 'license:info', 'license:continue', 'update:state', 'update:check', 'update:install', 'app:openExternal']);
+const GATE_OPEN = new Set(['app:legal', 'usage:track', 'app:mark', 'app:recovery', 'report:error', 'report:answer', 'win:chrome', 'license:status', 'license:activate', 'license:check', 'license:deactivate', 'license:info', 'license:continue', 'update:state', 'update:check', 'update:install', 'app:openExternal']);
 function guardIpc() {
   const raw = ipcMain.handle.bind(ipcMain);
   ipcMain.handle = (ch, fn) =>
@@ -1133,6 +1596,7 @@ app.whenReady().then(() => {
     },
   });
   loadSettings();
+  apLoad();
   // الي عنده قناة من قبل (نسخ قبل 0.6) ما يحتاج معالج البداية
   if (!settings.onboarded && settings.channelDir) (settings.onboarded = true), rememberChannel(settings.channelDir), saveSettings();
   scanChannel();
@@ -1153,6 +1617,7 @@ app.whenReady().then(() => {
   updater.init(send, () => settings);
 });
 app.on('before-quit', () => {
+  if (AP.running) apStop();
   try {
     fs.rmSync(lockFile(), { force: true });
   } catch {}

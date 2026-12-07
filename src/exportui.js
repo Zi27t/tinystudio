@@ -197,7 +197,7 @@ $('#ex-start').onclick = async () => {
   $('#ex-file').textContent = `${dir}\\${name}`;
   setExportView({ stage: 'bundle', percent: 0, elapsed: 0 });
   show($('#export-pill'), true);
-  const r = await ts.exportEdit({ edl: E.edl, options, dir, name });
+  const r = await ts.exportEdit({ edl: typeof exportEdl === 'function' ? await exportEdl(options) : E.edl, options, dir, name });
   EX.running = false;
   EX.result = r;
   S.rendering = false;
