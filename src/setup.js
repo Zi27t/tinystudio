@@ -488,7 +488,14 @@ setInterval(() => {
   if (!last || !last.id) return;
   const back = async () => {
     await openEpisode(last.id, { title: last.title });
-    setTimeout(() => P.ready && seek(last.frame || 0), 2500);
+    // نرجع المؤشر لمكانه أول ما المعاينة تجهز (كان ينتظر وقت ثابت، وإذا المعاينة تأخرت يضيع)
+    const t0 = Date.now();
+    const tick = () => {
+      if (!S.ep || S.ep.id !== last.id) return;
+      if (P.ready && E.edl) return setTimeout(() => seek(last.frame || 0), 300);
+      if (Date.now() - t0 < 90e3) setTimeout(tick, 250);
+    };
+    tick();
   };
   // الواجهة طفت وهي شغالة: نرجع مباشرة؛ البرنامج كله انطفى: نسأل
   if (rec.renderer) return back();

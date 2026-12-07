@@ -94,7 +94,7 @@ function musicTrack() {
   return auds[1] ? auds[1].id : null;
 }
 async function addSoundAt(x, frame, track) {
-  if (!E.edl) return toast('افتح حلقة أول', true);
+  if (!needEdl()) return;
   try {
     const end = edlEnd();
     const c = await soundClip(x, frame);

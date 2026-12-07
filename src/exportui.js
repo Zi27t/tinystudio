@@ -70,7 +70,7 @@ function exUpdateFields() {
   $$('#ex-presets .exp').forEach((el) => el.classList.remove('on'));
 }
 async function openExportDialog(preset) {
-  if (!E.edl) return toast('المونتاج لسه ما جاهز', true);
+  if (!needEdl()) return;
   if (preset && (EX.running || EX.result) && !EX.running) EX.result = null;
   const dlg = $('#dlg-export');
   if (EX.running || EX.result) {

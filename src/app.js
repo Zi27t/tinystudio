@@ -456,7 +456,7 @@ function renderEnd(r) {
   }
 }
 async function doExport(draft) {
-  if (!E.edl) return;
+  if (!needEdl()) return;
   clearTimeout(saveTimer);
   await ts.saveEdl(E.edl);
   renderStart();
@@ -516,7 +516,9 @@ function addFeed(e) {
   }
   if (near || e.type === 'user') feed.scrollTop = feed.scrollHeight;
 }
-$('#feed').onclick = (e) => e.target.closest('.login-btn') && login();
+$('#feed').addEventListener('click', (e) => {
+  if (e.target.closest('.login-btn')) login();
+});
 ts.on('claude:event', (e) => {
   if (!S.ep) return;
   addFeed(e);
@@ -561,7 +563,9 @@ async function sendNote() {
   if (await sendToClaude(text, kind, note)) $('#note').value = '';
 }
 $('#btn-send').onclick = sendNote;
-$('#note').onkeydown = (e) => e.key === 'Enter' && e.ctrlKey && (e.preventDefault(), sendNote());
+$('#note').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.preventDefault(), sendNote();
+});
 
 // ================= المشغّل =================
 const iframe = $('#player');

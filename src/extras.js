@@ -149,7 +149,7 @@ $('#mixer').addEventListener('click', (e) => {
 // الخفض التلقائي: فترات الكلام من موجة الصوت، وكيفريمات على مقاطع الموسيقى
 async function autoDuck(voiceId, musicId, amount = -14, fade = 0.35) {
   if (!needPro('mixer')) return;
-  if (!E.edl) return;
+  if (!needEdl()) return;
   voiceId = voiceId || (firstAudio() && firstAudio().id);
   const auds = tracks().filter((t) => t.kind === 'audio');
   musicId = musicId || (auds[1] && auds[1].id);
@@ -360,7 +360,7 @@ function clipFromTemplate(i, frame) {
 
 // ================= النسخ الاحتياطية =================
 async function openBackups() {
-  if (!E.edl) return;
+  if (!needEdl()) return;
   const list = await ts.listBackups();
   const box = $('#bk-list');
   box.innerHTML = list.length

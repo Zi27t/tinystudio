@@ -1566,6 +1566,22 @@ function createWindow() {
     page = null;
     setTimeout(() => showPage(), 600);
   });
+  // كلك يمين على خانة كتابة أو نص محدد (القوائم الخاصة بالتايملاين تمنع هذه بنفسها)
+  win.webContents.on('context-menu', (_e, p) => {
+    const sel = String(p.selectionText || '').trim();
+    if (!p.isEditable && !sel) return;
+    const f = p.editFlags || {};
+    const items = p.isEditable
+      ? [
+          { label: 'قص', role: 'cut', enabled: !!f.canCut },
+          { label: 'نسخ', role: 'copy', enabled: !!f.canCopy },
+          { label: 'لصق', role: 'paste', enabled: !!f.canPaste },
+          { type: 'separator' },
+          { label: 'تحديد الكل', role: 'selectAll' },
+        ]
+      : [{ label: 'نسخ', role: 'copy' }, { label: 'تحديد الكل', role: 'selectAll' }];
+    Menu.buildFromTemplate(items).popup({ window: win });
+  });
   win.webContents.on('unresponsive', () => reportError('hang', { message: 'الواجهة علّقت (ما ترد)' }));
   // البرنامج مصغّر: نوگف التشغيل حتى ما يشتغل المعالج على شي محد يشوفه
   win.on('minimize', () => send('win:state', { minimized: true }));

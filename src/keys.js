@@ -2,9 +2,16 @@
 // كل أمر ينعرّف مرة وحدة هنا، والقوائم والأزرار والمحرر كلهم ياخذون منه
 
 const advOn = () => typeof ADV !== 'undefined' && ADV.on;
+// نص محدد بالماوس برّه التايملاين (رسائل Claude، التقدم، المساعدة)
+function textSelected() {
+  const s = window.getSelection();
+  if (!s || s.isCollapsed || !String(s).trim()) return false;
+  const n = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement);
+  return !!n && !n.closest('.timeline, #tracks');
+}
 const elFocus = () => advOn() && E.elSel;
 function fileSave() {
-  if (!E.edl) return;
+  if (!needEdl()) return;
   clearTimeout(saveTimer);
   ts.saveEdl(E.edl).then(() => (setSaveState('محفوظ'), toast('انحفظ المونتاج')));
 }
@@ -191,6 +198,7 @@ window.addEventListener('keydown', (e) => {
   if (S.view !== 'studio' || typing() || document.querySelector('dialog[open]')) return;
   const combo = comboOf(e);
   if (!combo) return;
+  if (/^Ctrl\+(C|X|A|Insert)$/.test(combo) && textSelected()) return;
   const a = comboMap.get(combo);
   if (!a) return;
   e.preventDefault();

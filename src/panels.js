@@ -399,7 +399,7 @@ function markShotList(ref) {
   $$('#shotlist .sitem').forEach((el) => el.classList.toggle('cur', el.dataset.ref === ref));
 }
 $('#btn-import').onclick = async () => {
-  if (!E.edl) return;
+  if (!needEdl()) return;
   const items = await ts.importMedia(P.fps);
   if (!items.length) return;
   edit((edl) => {

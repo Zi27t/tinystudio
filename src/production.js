@@ -336,7 +336,7 @@ async function savePublish() {
   return dir;
 }
 function openPublish() {
-  if (!S.ep || !E.edl) return toast('افتح حلقة أول', true);
+  if (!needEdl()) return;
   if (!needPro('publish')) return;
   $('#pb-sub').textContent = `${S.ep.title} · ${fmtTC(edlEnd(), P.fps)}`;
   pbView(PB.data && PB.epId === S.ep.id ? 'result' : 'start');
@@ -460,7 +460,7 @@ $('#sh-made').addEventListener('click', (e) => {
   openEpisode(b.dataset.open);
 });
 function openShorts() {
-  if (!S.ep || !E.edl) return toast('افتح حلقة أول', true);
+  if (!needEdl()) return;
   if (!needPro('shorts')) return;
   if (P.height > P.width) return toast('هاي الحلقة عمودية أصلاً', true);
   $('#sh-sub').textContent = `${S.ep.title} · ${fmtTC(edlEnd(), P.fps)}`;

@@ -205,6 +205,13 @@ function toast(text, bad = false) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => show(t, false), 4800);
 }
+function needEdl() {
+  if (typeof E !== 'undefined' && E.edl) return true;
+  if (!S.ep) toast('افتح حلقة أول', true);
+  else if (S.ep.mode === 'studio') toast('المونتاج يشتغل أول ما Claude يسجّل الفيلم بمحرك القناة. اكتب له «كمّل»، وتابع تبويب «التقدم».', true);
+  else toast('المعاينة لسه تتحضّر. انتظر ثواني وجرب مرة ثانية.', true);
+  return false;
+}
 const typing = () => {
   const a = document.activeElement;
   return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable);

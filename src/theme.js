@@ -11,4 +11,6 @@
   // خلفية Mica من ويندوز 11؛ إذا ما متوفرة نرسم الخلفية صلبة
   r.dataset.glass = ls('ts5-glass', 'native');
   if (localStorage.getItem('ts5-eco') === '1') r.dataset.eco = '1';
+  // مؤشر الماوس: عادي أو مثل ماك
+  r.dataset.cursor = ls('ts-cursor', 'normal');
 })();
