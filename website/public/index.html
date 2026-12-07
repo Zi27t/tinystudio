@@ -17,13 +17,14 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preload" href="/assets/fonts/plex-arabic-600.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/assets/fonts/plex-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="/assets/css/site.css?v=336fc934c8" />
+  <link rel="stylesheet" href="/assets/css/site.css?v=0af844df88" />
   <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"SoftwareApplication","name":"TinyStudio","operatingSystem":"Windows 10, Windows 11","applicationCategory":"MultimediaApplication","inLanguage":"ar","publisher":{"@type":"Organization","name":"واضح برو","alternateName":"Wadih Pro","url":"https://wadih.pro","founder":{"@type":"Person","name":"الحمزة"}},"downloadUrl":"https://wadih.pro/download"}
   </script>
 </head>
 <body>
   <div class="grain" aria-hidden="true"></div>
+  <div class="scroll-progress" aria-hidden="true"></div>
 
   <!-- الشريط العائم -->
   <header class="nav-wrap">
@@ -34,6 +35,7 @@
       </a>
       <div class="nav-links">
         <a href="#product">الواجهة</a>
+        <a href="#demo">جرّبه</a>
         <a href="#features">المزايا</a>
         <a href="#how">طريقة العمل</a>
         <a href="#faq">الأسئلة</a>
@@ -47,6 +49,7 @@
   </header>
   <div class="menu" aria-hidden="true">
     <a href="#product">الواجهة</a>
+    <a href="#demo">جرّبه</a>
     <a href="#features">المزايا</a>
     <a href="#how">طريقة العمل</a>
     <a href="#faq">الأسئلة</a>
@@ -54,148 +57,282 @@
   </div>
 
   <main>
-    <!-- البداية -->
-    <section class="hero">
-      <div class="hero-copy">
-        <span class="eyebrow reveal"><i class="dot"></i>جديد · <span data-version>الإصدار 1.2</span></span>
-        <h1 class="reveal">استوديو فيديو كامل،<br /><span class="soft">يبنيه Claude معك.</span></h1>
-        <p class="lead reveal">اكتب النص وارفع التعليق الصوتي، وClaude يخطط اللقطات ويبنيها بالكود بهوية قناتك. ثم تراجع وتعدّل بمونتاج احترافي، وتصدّر ليوتيوب والشورتس.</p>
-        <div class="hero-cta reveal">
-          <a class="btn btn-ink btn-lg" href="/download" data-download>
-            <span>تحميل لويندوز</span>
-            <span class="btn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14" /></svg></span>
-          </a>
-          <a class="btn btn-ghost btn-lg" href="#how"><span>كيف يعمل</span></a>
+    <!-- البداية: المشهد ثلاثي الأبعاد + جولة الواجهة ويا السكرول -->
+    <section class="hero" aria-label="TinyStudio">
+      <span class="tour-anchor" id="product" aria-hidden="true"></span>
+      <div class="hero-pin">
+        <div class="hero-canvas" aria-hidden="true"><canvas id="stage3d"></canvas></div>
+        <div class="stage-fallback" aria-hidden="true">
+          <img src="/assets/img/app-studio-1200.webp" alt="" width="1200" height="723" fetchpriority="high" />
         </div>
-        <p class="hero-meta reveal"><span data-dl-meta>ويندوز 10 و11 · 64-bit</span> · التحميل مجاني، والتشغيل بكود اشتراك</p>
-        <p class="os-note" hidden>TinyStudio متاح لويندوز فقط حاليًا. افتح هذه الصفحة من حاسبة ويندوز لتحميله.</p>
-      </div>
-      <div class="hero-stage" aria-hidden="true">
-        <canvas id="stage3d"></canvas>
-        <img class="stage-fallback" src="/assets/img/app-studio-1200.webp" alt="" width="1200" height="723" />
-      </div>
-    </section>
 
-    <!-- شريط الثقة -->
-    <section class="proof reveal" aria-label="مزايا أساسية">
-      <div><b>عربي بالكامل</b><span>الواجهة والأوامر والملاحظات</span></div>
-      <div><b>يعمل على جهازك</b><span>حلقاتك وملفاتك تبقى عندك</span></div>
-      <div><b>بحساب Claude الخاص بك</b><span>اشتراك Claude أو مفتاح API</span></div>
-      <div><b>تحديثات تلقائية</b><span>كل جديد يصلك من داخل البرنامج</span></div>
-    </section>
-
-    <!-- الواجهة -->
-    <section class="product" id="product">
-      <div class="sec-head">
-        <span class="eyebrow reveal"><i class="dot"></i>الواجهة</span>
-        <h2 class="reveal">الحلقة كلها في نافذة واحدة.</h2>
-        <p class="reveal">معاينة حيّة، وتايملاين بأدوات المحترفين، وشريط Claude يريك ما يفكر به وخطة عمله وكل ملف يعدّله، لحظة بلحظة.</p>
-      </div>
-      <div class="tilt-wrap">
-        <figure class="bezel tilt">
-          <div class="core shot">
-            <picture>
-              <source srcset="/assets/img/app-studio-1200.webp 1200w, /assets/img/app-studio-2400.webp 2400w" sizes="(max-width: 900px) 100vw, 1200px" type="image/webp" />
-              <img src="/assets/img/app-studio-1200.jpg" alt="واجهة TinyStudio: معاينة اللقطة، وشريط Claude بخطة العمل والأدوات، وتايملاين المونتاج" width="1200" height="723" loading="lazy" decoding="async" />
-            </picture>
+        <div class="hero-copy">
+          <span class="eyebrow up"><i class="dot"></i>جديد · <span data-version>الإصدار 1.2</span></span>
+          <h1 class="up" data-split>استوديو فيديو كامل،<br /><span class="soft">يبنيه Claude معك.</span></h1>
+          <p class="lead up">اكتب النص وارفع التعليق الصوتي، وClaude يخطط اللقطات ويبنيها بالكود بهوية قناتك. ثم تعدّل بمونتاج احترافي وتصدّر ليوتيوب والشورتس.</p>
+          <div class="hero-cta up">
+            <a class="btn btn-ink btn-lg magnet" href="/download" data-download>
+              <span>تحميل لويندوز</span>
+              <span class="btn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14" /></svg></span>
+            </a>
+            <a class="btn btn-ghost btn-lg" href="#demo"><span>جرّبه هنا</span></a>
           </div>
-        </figure>
-        <ul class="callouts" aria-hidden="true">
-          <li class="c1"><i></i>Claude يفكر ويخطط أمامك</li>
-          <li class="c2"><i></i>معاينة فورية لكل تعديل</li>
-          <li class="c3"><i></i>تايملاين بمسارات وأدوات احترافية</li>
-        </ul>
+          <p class="hero-meta up"><span data-dl-meta>ويندوز 10 و11 · 64-bit</span> · التحميل مجاني، والتشغيل بكود اشتراك</p>
+          <p class="os-note" hidden>TinyStudio متاح لويندوز فقط حاليًا. افتح هذه الصفحة من حاسبة ويندوز لتحميله.</p>
+        </div>
+
+        <a class="scroll-hint" href="#product"><span class="mouse" aria-hidden="true"><i></i></span>مرّر لجولة في الواجهة</a>
+
+        <div class="tour" aria-label="جولة في واجهة البرنامج">
+          <svg class="tour-veil" aria-hidden="true"><path class="veil" fill-rule="evenodd" /><rect class="spot-ring" rx="16" ry="16" /></svg>
+          <div class="tour-cap">
+            <ol class="tour-steps">
+              <li><span class="t-num">01</span><div><h3>معاينة حيّة</h3><p>كل تعديل يظهر فورًا، إطارًا بإطار، بنفس شكل التصدير النهائي.</p></div></li>
+              <li><span class="t-num">02</span><div><h3>Claude يعمل أمامك</h3><p>ترى ما يفكر به وخطة عمله، وكل ملف يقرأه أو يعدّله، لحظة بلحظة.</p></div></li>
+              <li><span class="t-num">03</span><div><h3>تايملاين احترافي</h3><p>مسارات للقطات والتعليق الصوتي والموسيقى والمؤثرات، مع القص والسحب والاختصارات.</p></div></li>
+              <li><span class="t-num">04</span><div><h3>وسائطك ومكتبة الصوتيات</h3><p>استورد صورك وملفاتك، واسحب موسيقى ومؤثرات برخص تجارية إلى التايملاين.</p></div></li>
+            </ol>
+            <div class="tour-foot"><div class="tour-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div><a class="tour-skip" href="#demo">تخطَّ الجولة</a></div>
+          </div>
+        </div>
       </div>
+    </section>
+
+    <!-- ما يبنيه Claude -->
+    <section class="marquee" aria-label="أمثلة على ما يبنيه Claude بالكود">
+      <div class="mq-row"><div class="mq-track">
+        <span>خرائط متحركة</span><span>خطوط زمنية</span><span>عدادات وأرقام</span><span>نصوص حركية</span><span>شخصيات كرتونية</span><span>صور أرشيفية</span><span>ترجمة كلمة كلمة</span><span>انتقالات سينمائية</span>
+      </div></div>
+      <div class="mq-row rev"><div class="mq-track">
+        <span>مقارنات جنبًا إلى جنب</span><span>رسوم بيانية</span><span>أعلام وحدود</span><span>فقاعات كلام</span><span>لقطات عمودية</span><span>مؤثرات صوتية</span><span>مقدمة وخاتمة</span><span>بطاقات أسماء</span>
+      </div></div>
+    </section>
+
+    <!-- جرّبه -->
+    <section class="demo" id="demo">
+      <div class="sec-head">
+        <span class="eyebrow reveal"><i class="dot"></i>جرّبه الآن</span>
+        <h2 class="reveal" data-split>اكتب ملاحظة، وشاهد اللقطة تتغيّر.</h2>
+        <p class="reveal">عرض مصغّر لطريقة العمل داخل TinyStudio: اختر ملاحظة أو اضغط المايك، وClaude يفكر ويخطط ويعدّل اللقطة أمامك.</p>
+      </div>
+      <div class="bezel demo-box reveal">
+        <div class="core demo-core">
+          <div class="ds">
+            <div class="ds-bar"><span class="ds-live"><i></i>معاينة حيّة</span><span class="ds-tc" dir="ltr">00:00:03:12</span></div>
+            <svg class="ds-svg" viewBox="0 0 640 360" role="img" aria-label="معاينة اللقطة: خريطة">
+              <defs>
+                <marker id="ds-ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#d6453b" /></marker>
+              </defs>
+              <rect class="ds-sky" width="640" height="360" />
+              <g transform="translate(540 300)"><circle class="ds-sun" r="54" /></g>
+              <g class="ds-waves" fill="none" stroke-linecap="round" stroke-width="2.5">
+                <path d="M44 72q12-9 24 0t24 0" /><path d="M548 310q12-9 24 0t24 0" /><path d="M66 312q12-9 24 0t24 0" /><path d="M500 52q12-9 24 0t24 0" />
+              </g>
+              <path class="ds-land" d="M92 196C86 124 186 94 298 98c62-26 176-16 246 24 62 32 52 130-20 150-80 24-160 2-224 8-92 22-202-6-208-84Z" />
+              <path class="ds-border" d="M318 92c26 64 18 128-6 182" />
+              <g class="ds-mtn"><path d="M166 244l19-27 19 27z" /><path d="M192 246l14-20 14 20z" /><path d="M402 176l17-25 17 25z" /></g>
+              <g transform="translate(588 56)" class="ds-compass"><circle r="21" /><path d="M0-15 4 0 0 15-4 0z" /></g>
+              <g class="ds-route">
+                <path class="ds-arrow" pathLength="1" marker-end="url(#ds-ah)" d="M446 158C398 104 282 112 232 180" />
+                <g transform="translate(446 160)"><g class="ds-pin ds-pin-a"><path d="M0 0c-11-15-17-24-17-31a17 17 0 1 1 34 0c0 7-6 16-17 31Z" /><circle cy="-31" r="6" /></g></g>
+                <g transform="translate(232 182)"><g class="ds-pin ds-pin-b"><path d="M0 0c-11-15-17-24-17-31a17 17 0 1 1 34 0c0 7-6 16-17 31Z" /><circle cy="-31" r="6" /></g></g>
+                <g transform="translate(446 190)"><g class="ds-lbl ds-lbl-a"><rect x="-38" y="-16" width="76" height="32" rx="9" /><text y="6">بغداد</text></g></g>
+                <g transform="translate(232 212)"><g class="ds-lbl ds-lbl-b"><rect x="-44" y="-16" width="88" height="32" rx="9" /><text y="6">القاهرة</text></g></g>
+              </g>
+              <g class="ds-title"><text class="ds-title-t" x="320" y="62">قصة الخريطة</text><path class="ds-title-u" pathLength="1" d="M236 78h168" /></g>
+              <g transform="translate(548 362)">
+                <g class="ds-char">
+                  <path class="ds-arm" d="M-24-66c-18-12-30-30-30-50" />
+                  <path class="ds-body" d="M-34 0c0-58 8-90 34-90s34 32 34 90Z" />
+                  <circle class="ds-head" cy="-110" r="22" />
+                  <path class="ds-turban" d="M-23-114c0-30 46-30 46 0-12-10-34-10-46 0Z" />
+                  <circle class="ds-eye" cx="-7" cy="-107" r="2.6" /><circle class="ds-eye" cx="7" cy="-107" r="2.6" />
+                  <path class="ds-smile" d="M-7-98q7 6 14 0" />
+                </g>
+                <g transform="translate(-128 -196)"><g class="ds-bubble"><path d="M-80-30h160a16 16 0 0 1 16 16v30a16 16 0 0 1-16 16H70l16 22-30-22H-80a16 16 0 0 1-16-16v-30a16 16 0 0 1 16-16Z" /><text y="9">أهلاً بكم!</text></g></g>
+              </g>
+            </svg>
+            <div class="ds-scrub" aria-hidden="true"><i></i></div>
+          </div>
+
+          <aside class="dp" aria-label="شريط Claude التجريبي">
+            <div class="dp-head">
+              <span class="dp-name"><b>✻</b>Claude</span>
+              <span class="dp-ctx" title="السياق المستخدم"><i></i><b dir="ltr">184K / 1M</b></span>
+              <button class="dp-reset" type="button">لقطة جديدة</button>
+            </div>
+            <div class="dp-feed" aria-live="polite">
+              <div class="m-sys">اختر ملاحظة من الأسفل، أو اضغط المايك وتكلّم.</div>
+            </div>
+            <div class="dp-chips">
+              <button class="dp-chip" type="button" data-sc="route">ارسم سهم من بغداد إلى القاهرة</button>
+              <button class="dp-chip" type="button" data-sc="char">خلّ الشخصية تدخل وتقول: أهلاً بكم</button>
+              <button class="dp-chip" type="button" data-sc="title">أضف عنوانًا ذهبيًا بحركة كتابة</button>
+            </div>
+            <form class="dp-compose" autocomplete="off">
+              <input class="dp-input" type="text" maxlength="120" placeholder="اكتب لـ Claude…" aria-label="ملاحظة لـ Claude" />
+              <span class="dp-rec" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <button class="dp-mic" type="button" aria-label="ملاحظة بالصوت"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg></button>
+              <button class="dp-send" type="submit" aria-label="إرسال"><svg viewBox="0 0 24 24"><path d="M12 19V5m0 0-6 6m6-6 6 6" /></svg></button>
+            </form>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- أرقام -->
+    <section class="numbers" aria-label="TinyStudio بالأرقام">
+      <div class="num reveal"><b class="odo" dir="ltr">4K</b><span>تصدير بجودة عالية، أو مسودة سريعة للمراجعة</span></div>
+      <div class="num reveal"><b class="odo" dir="ltr">1M</b><span>توكن سياق: Claude يتذكر الحلقة كاملة</span></div>
+      <div class="num reveal"><b class="odo" dir="ltr">9:16</b><span>شورتس عمودي بترجمة كلمة كلمة</span></div>
+      <div class="num reveal"><b class="odo" dir="ltr">100%</b><span>عربي: الواجهة والأوامر والملاحظات</span></div>
     </section>
 
     <!-- المزايا -->
     <section class="features" id="features">
       <div class="sec-head">
         <span class="eyebrow reveal"><i class="dot"></i>المزايا</span>
-        <h2 class="reveal">كل ما تحتاجه لتدير قناة كاملة.</h2>
+        <h2 class="reveal" data-split>كل ما تحتاجه لتدير قناة كاملة.</h2>
+        <p class="reveal">البطاقات تتفاعل: اسحب، واضغط، وبدّل.</p>
       </div>
       <div class="bento">
-        <article class="bezel b-wide reveal">
+        <!-- الشورتس -->
+        <article class="bezel card b-shorts reveal">
           <div class="core">
-            <div class="f-ic"><svg viewBox="0 0 24 24"><path d="M12 3.5 13.6 9 19 10.6 13.6 12.2 12 17.7 10.4 12.2 5 10.6 10.4 9Z" /><path d="M18.5 15.5 19.2 17.8 21.5 18.5 19.2 19.2 18.5 21.5 17.8 19.2 15.5 18.5 17.8 17.8Z" /></svg></div>
-            <h3>Claude يبني اللقطات</h3>
-            <p>يقرأ النص وتعليمات قناتك، ويكتب خطة اللقطات، ثم يبنيها واحدة تلو الأخرى بالكود. تكتب ملاحظتك بالعربي، أو تقولها بصوتك، فيعدّل.</p>
-            <div class="mini-chat" aria-hidden="true">
-              <div class="mc-user">خلّ المؤرخ يدخل من اليمين، وكبّر الفقاعة قليلًا</div>
-              <div class="mc-think"><span>✻</span> يقرأ كود اللقطة 03 ليعرف الحركة الحالية…</div>
-              <div class="mc-plan">
-                <div class="done"><i></i>قراءة كود اللقطة</div>
-                <div class="done"><i></i>دخول المؤرخ من اليمين</div>
-                <div class="now"><i></i>تكبير فقاعة الكلام</div>
+            <div class="c-head">
+              <div><h3>صانع الشورتس</h3><p>يختار أقوى المقاطع من حلقتك ويحوّلها إلى فيديو عمودي بترجمة كلمة كلمة.</p></div>
+              <div class="seg" role="group" aria-label="مقاس الفيديو"><button type="button" class="on" data-ar="h" aria-pressed="true" dir="ltr">16:9</button><button type="button" data-ar="v" aria-pressed="false" dir="ltr">9:16</button></div>
+            </div>
+            <div class="sh-frame">
+              <img src="/assets/img/scene-map-1000.webp" alt="لقطة خريطة من حلقة مصنوعة بالبرنامج" width="1000" height="560" loading="lazy" decoding="async" />
+              <p class="sh-cap" aria-hidden="true"><span>بنى</span> <span>المنصور</span> <span>بغداد</span> <span>سنة</span> <span>762</span></p>
+            </div>
+          </div>
+        </article>
+
+        <!-- المونتاج -->
+        <article class="bezel card b-edit reveal">
+          <div class="core">
+            <h3>مونتاج احترافي</h3>
+            <p>اسحب المؤشر على التايملاين وشاهد اللقطات تتبدّل.</p>
+            <div class="ed">
+              <div class="ed-view" aria-hidden="true">
+                <div class="ed-scene on" style="--c1:#f3ead6;--c2:#b97c1f"><b>قصة الخريطة</b><span>اللقطة 01 · العنوان</span></div>
+                <div class="ed-scene" style="--c1:#d9ecf2;--c2:#d6453b"><b>بغداد ← القاهرة</b><span>اللقطة 02 · الخريطة</span></div>
+                <div class="ed-scene" style="--c1:#e9e3f6;--c2:#5b55b5"><b>المؤرخ يتكلم</b><span>اللقطة 03 · الشخصية</span></div>
+                <div class="ed-scene" style="--c1:#e2f1e7;--c2:#2f8f5b"><b dir="ltr">1258</b><span>اللقطة 04 · العدّاد</span></div>
+              </div>
+              <div class="ed-bar"><button class="ed-play" type="button" aria-label="تشغيل"><svg viewBox="0 0 24 24"><path class="i-play" d="M8 5.5v13l11-6.5z" /><path class="i-pause" d="M8 5h3v14H8zM13 5h3v14h-3z" /></svg></button><span class="ed-tc" dir="ltr">00:00:00:00</span></div>
+              <div class="ed-tl" dir="ltr" role="slider" tabindex="0" aria-label="مؤشر التشغيل" aria-valuemin="0" aria-valuemax="16" aria-valuenow="0">
+                <div class="ed-trk v"><i style="--a:0;--b:3.5">01</i><i style="--a:3.5;--b:7">02</i><i style="--a:7;--b:11.5">03</i><i style="--a:11.5;--b:16">04</i></div>
+                <div class="ed-trk a"><span class="ed-wave"></span></div>
+                <div class="ed-head"><b></b></div>
               </div>
             </div>
           </div>
         </article>
-        <article class="bezel b-tall reveal">
-          <div class="core">
-            <div class="f-ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M3 15h18M8 15v4M14 15v4" /></svg></div>
-            <h3>مونتاج احترافي</h3>
-            <p>تايملاين بمسارات فيديو وصوت، وأدوات القص والتموّج والسرعة والكيفريمات، واختصارات تعرفها من البرامج الاحترافية.</p>
-            <div class="mini-tl" aria-hidden="true"><i style="--w:34%"></i><i style="--w:22%"></i><i style="--w:28%"></i><b></b></div>
-          </div>
-        </article>
-        <article class="bezel reveal">
-          <div class="core">
-            <div class="f-ic"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M10.5 9.5v5l4-2.5Z" /></svg></div>
-            <h3>صانع الشورتس</h3>
-            <p>يختار أقوى المقاطع من حلقتك ويحوّلها إلى فيديوهات عمودية بترجمة كلمة كلمة.</p>
-          </div>
-        </article>
-        <article class="bezel reveal">
+
+        <!-- حزمة النشر -->
+        <article class="bezel card b-pub reveal">
           <div class="core">
             <div class="f-ic"><svg viewBox="0 0 24 24"><path d="M4 16.5V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2.5M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5" /></svg></div>
             <h3>حزمة النشر</h3>
-            <p>عناوين ووصف وتاغات وفصول يوتيوب، وصور مصغّرة من لقطات حلقتك، في نقرة واحدة.</p>
+            <p>عناوين ووصف وتاغات وفصول يوتيوب، وصور مصغّرة من لقطاتك.</p>
+            <div class="pub" aria-hidden="true">
+              <div class="pub-t" data-type="قصة الخريطة: كيف رسم العرب العالم؟"></div>
+              <div class="pub-tags"><i>#تاريخ</i><i>#خرائط</i><i>#وثائقي</i></div>
+              <div class="pub-ch"><span dir="ltr">00:00</span> المقدمة <span dir="ltr">01:12</span> بغداد</div>
+            </div>
           </div>
         </article>
-        <article class="bezel reveal">
+
+        <!-- الصوت -->
+        <article class="bezel card b-voice reveal">
           <div class="core">
             <div class="f-ic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg></div>
             <h3>ملاحظة بالصوت</h3>
-            <p>تحدّث، فتُكتب ملاحظتك بالعربي على جهازك نفسه، دون أي تكلفة إضافية.</p>
+            <p>تحدّث، فتُكتب ملاحظتك بالعربي على جهازك نفسه.</p>
+            <button class="vo" type="button" aria-label="جرّب ملاحظة بالصوت">
+              <span class="vo-mic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg></span>
+              <span class="vo-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <span class="vo-txt">اضغط وجرّب</span>
+            </button>
           </div>
         </article>
-        <article class="bezel reveal">
+
+        <!-- الطابور -->
+        <article class="bezel card b-queue reveal">
           <div class="core">
             <div class="f-ic"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" /></svg></div>
             <h3>طابور الإنتاج الليلي</h3>
-            <p>ضع عدة حلقات، وClaude يبنيها واحدة تلو الأخرى وأنت نائم، ويصلك تنبيه عند الانتهاء.</p>
+            <p>ضع عدة حلقات، وClaude يبنيها واحدة تلو الأخرى وأنت نائم.</p>
+            <ul class="q" aria-hidden="true">
+              <li class="done"><span>الحلقة 12 · بغداد</span><i></i></li>
+              <li class="run"><span>الحلقة 13 · قرطبة</span><i></i></li>
+              <li><span>الحلقة 14 · سمرقند</span><i></i></li>
+            </ul>
           </div>
         </article>
-        <article class="bezel b-wide2 reveal">
+
+        <!-- الصوتيات -->
+        <article class="bezel card b-sound reveal">
           <div class="core split">
             <div>
-              <div class="f-ic"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /></svg></div>
+              <div class="f-ic gold"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /></svg></div>
               <h3>مكتبة صوتيات مجانية</h3>
               <p>موسيقى ومؤثرات برخص تسمح بالاستخدام التجاري. تسمعها، وتسحبها إلى التايملاين، وتُضاف حقوق أصحابها تلقائيًا إلى وصف الفيديو.</p>
             </div>
-            <div class="wave" aria-hidden="true"></div>
+            <div class="snd">
+              <button class="snd-play" type="button" aria-label="اسمع مقطعًا قصيرًا"><svg viewBox="0 0 24 24"><path class="i-play" d="M8 5.5v13l11-6.5z" /><path class="i-pause" d="M8 5h3v14H8zM13 5h3v14h-3z" /></svg></button>
+              <div class="snd-wave" aria-hidden="true"></div>
+              <div class="snd-meta"><b>Documentary Background</b><span>موسيقى · رخصة تجارية</span></div>
+            </div>
           </div>
         </article>
-        <article class="bezel reveal">
+
+        <!-- الهوية -->
+        <article class="bezel card b-brand reveal">
           <div class="core">
             <div class="f-ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3" /><path d="M15 9.5h2.5V12" /></svg></div>
             <h3>هوية القناة</h3>
-            <p>شعارك ومقدمتك وخاتمتك وألوان قناتك، تُضاف تلقائيًا إلى كل تصدير.</p>
+            <p>شعارك وألوانك ومقدمتك، على كل تصدير. جرّب لونًا:</p>
+            <div class="brand-mock" aria-hidden="true"><span class="bm-logo">ت</span><span class="bm-bar">قصة الخريطة · الحلقة 12</span></div>
+            <div class="swatches" role="group" aria-label="لون القناة">
+              <button type="button" class="on" style="--s:#b97c1f" aria-label="ذهبي"></button>
+              <button type="button" style="--s:#2f8f8a" aria-label="فيروزي"></button>
+              <button type="button" style="--s:#d6573f" aria-label="مرجاني"></button>
+              <button type="button" style="--s:#5b55b5" aria-label="بنفسجي"></button>
+              <button type="button" style="--s:#17171a" aria-label="أسود"></button>
+            </div>
           </div>
         </article>
-        <article class="bezel reveal">
+
+        <!-- اسألني قبل -->
+        <article class="bezel card b-ask reveal">
           <div class="core">
             <div class="f-ic"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></svg></div>
             <h3>«اسألني قبل»</h3>
-            <p>Claude يطلب إذنك قبل حذف الملفات أو تشغيل الأوامر الحساسة. القرار دائمًا لك.</p>
+            <p>Claude يطلب إذنك قبل حذف الملفات أو تشغيل الأوامر الحساسة.</p>
+            <div class="perm">
+              <div class="perm-q"><b>✻ Claude يطلب إذنك</b><code dir="ltr">delete src/shots/old-intro.tsx</code></div>
+              <div class="perm-a"><button type="button" data-a="ok">اسمح</button><button type="button" data-a="no">ارفض</button></div>
+              <div class="perm-r" aria-live="polite"></div>
+            </div>
           </div>
         </article>
-        <article class="bezel reveal">
-          <div class="core">
-            <div class="f-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg></div>
-            <h3>سياق مليون توكن</h3>
-            <p>Claude يتذكر محادثة الحلقة كاملة، وترى حدود حسابك واستهلاكك أمامك.</p>
+
+        <!-- السياق -->
+        <article class="bezel card b-ctx reveal">
+          <div class="core split">
+            <div>
+              <div class="f-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg></div>
+              <h3>سياق مليون توكن</h3>
+              <p>Claude يتذكر محادثة الحلقة كاملة، وترى حدود حسابك واستهلاكك أمامك.</p>
+            </div>
+            <div class="ring" aria-hidden="true">
+              <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" /><circle class="ring-v" cx="60" cy="60" r="50" pathLength="1" /></svg>
+              <b dir="ltr" data-count="1000000">0</b><span>توكن</span>
+            </div>
           </div>
         </article>
       </div>
@@ -205,17 +342,22 @@
     <section class="how" id="how">
       <div class="sec-head">
         <span class="eyebrow reveal"><i class="dot"></i>طريقة العمل</span>
-        <h2 class="reveal">من الفكرة إلى الحلقة، في ثلاث خطوات.</h2>
+        <h2 class="reveal" data-split>من الفكرة إلى الحلقة، في ثلاث خطوات.</h2>
       </div>
-      <ol class="steps">
-        <li class="reveal"><span class="num">01</span><h3>اكتب وارفع</h3><p>عنوان الحلقة ونصها، والتعليق الصوتي، وأي صور أو ملفات تريد استخدامها.</p></li>
-        <li class="reveal"><span class="num">02</span><h3>Claude يبني</h3><p>يكتب خطة اللقطات لتراجعها، ثم يبني اللقطات بالترتيب وأنت تشاهد كل خطوة.</p></li>
-        <li class="reveal"><span class="num">03</span><h3>عدّل وصدّر</h3><p>تعدّل بالتايملاين أو بملاحظة لـ Claude، ثم تصدّر بجودة 4K أو شورتس عمودي.</p></li>
-      </ol>
-      <div class="cascade" aria-hidden="true">
-        <figure class="bezel cc-1"><div class="core shot"><img src="/assets/img/app-sounds-1200.webp" alt="" width="1200" height="723" loading="lazy" decoding="async" /></div></figure>
-        <figure class="bezel cc-2"><div class="core shot"><img src="/assets/img/app-export-1200.webp" alt="" width="1200" height="723" loading="lazy" decoding="async" /></div></figure>
-        <figure class="bezel cc-3"><div class="core shot"><img src="/assets/img/app-audio-1200.webp" alt="" width="1200" height="723" loading="lazy" decoding="async" /></div></figure>
+      <div class="how-grid">
+        <div class="how-visual" aria-hidden="true">
+          <div class="bezel"><div class="core shot">
+            <img class="on" src="/assets/img/app-audio-1200.webp" alt="" width="1200" height="723" loading="lazy" decoding="async" />
+            <img src="/assets/img/app-studio-1200.webp" alt="" width="1200" height="723" loading="lazy" decoding="async" />
+            <img src="/assets/img/app-export-1200.webp" alt="" width="1200" height="723" loading="lazy" decoding="async" />
+          </div></div>
+          <div class="how-bar"><i></i></div>
+        </div>
+        <ol class="how-steps">
+          <li class="on"><span class="num">01</span><h3>اكتب وارفع</h3><p>عنوان الحلقة ونصها، والتعليق الصوتي، وأي صور أو ملفات تريد استخدامها. البرنامج يقسّم الصوت ويجهّز كل شيء.</p><img class="m-shot" src="/assets/img/app-audio-1200.webp" alt="" width="1200" height="723" loading="lazy" decoding="async" /></li>
+          <li><span class="num">02</span><h3>Claude يبني</h3><p>يكتب خطة اللقطات لتراجعها، ثم يبني اللقطات بالترتيب وأنت تشاهد كل خطوة وتعلّق عليها.</p><img class="m-shot" src="/assets/img/app-studio-1200.webp" alt="" width="1200" height="723" loading="lazy" decoding="async" /></li>
+          <li><span class="num">03</span><h3>عدّل وصدّر</h3><p>تعدّل بالتايملاين أو بملاحظة لـ Claude، ثم تصدّر بجودة 4K أو شورتس عمودي، مع حزمة النشر كاملة.</p><img class="m-shot" src="/assets/img/app-export-1200.webp" alt="" width="1200" height="723" loading="lazy" decoding="async" /></li>
+        </ol>
       </div>
     </section>
 
@@ -223,7 +365,7 @@
     <section class="faq" id="faq">
       <div class="sec-head">
         <span class="eyebrow reveal"><i class="dot"></i>الأسئلة الشائعة</span>
-        <h2 class="reveal">قبل أن تبدأ.</h2>
+        <h2 class="reveal" data-split>قبل أن تبدأ.</h2>
       </div>
       <div class="faq-list">
         <details class="reveal"><summary>ما الذي أحتاجه لتشغيل البرنامج؟<i aria-hidden="true"></i></summary><p>حاسبة بويندوز 10 أو 11 (64-bit)، وحساب Claude: اشتراك Claude أو مفتاح API. البرنامج يجهّز بقية الأدوات التي يحتاجها بنفسه من صفحة «البيئة».</p></details>
@@ -239,10 +381,10 @@
     <section class="final">
       <div class="bezel final-card reveal">
         <div class="core">
-          <img src="/assets/img/icon-256.png" alt="" width="72" height="72" class="final-icon" />
-          <h2>ابدأ حلقتك الأولى اليوم.</h2>
+          <div class="final-icon" aria-hidden="true"><img src="/assets/img/icon-256.png" alt="" width="96" height="96" /><i class="shine"></i></div>
+          <h2 data-split>ابدأ حلقتك الأولى اليوم.</h2>
           <p>حمّل TinyStudio لويندوز، وفعّله بكود اشتراكك، ودع Claude يبني معك.</p>
-          <a class="btn btn-ink btn-lg" href="/download" data-download>
+          <a class="btn btn-ink btn-lg magnet" href="/download" data-download>
             <span>تحميل لويندوز</span>
             <span class="btn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14" /></svg></span>
           </a>
@@ -259,7 +401,7 @@
         <p>منتج من <b>واضح برو</b> · Wadih Pro<br />أسّسها الحمزة.</p>
       </div>
       <div class="foot-links">
-        <div><span>المنتج</span><a href="#features">المزايا</a><a href="#how">طريقة العمل</a><a href="/download" data-download>التحميل</a></div>
+        <div><span>المنتج</span><a href="#demo">جرّبه</a><a href="#features">المزايا</a><a href="/download" data-download>التحميل</a></div>
         <div><span>الشركة</span><a href="/privacy/">سياسة الخصوصية</a><a href="/terms/">شروط الاستخدام</a><a href="#faq">الأسئلة</a></div>
       </div>
     </div>
@@ -269,6 +411,6 @@
     </div>
   </footer>
 
-  <script type="module" src="/assets/js/site.js?v=ed6c3c333e"></script>
+  <script type="module" src="/assets/js/site.js?v=d62dfefed0"></script>
 </body>
 </html>

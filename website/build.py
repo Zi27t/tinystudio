@@ -32,19 +32,38 @@ for s in (64, 256):
     icon.resize((s, s), Image.LANCZOS).save(A("img", f"icon-{s}.png"), optimize=True)
 
 # ---------- لقطات البرنامج ----------
+def clean_studio(im):
+    # اسم ملف التجربة على مقطع الصوت يصير اسم طبيعي
+    d = ImageDraw.Draw(im)
+    d.rectangle((436, 1566, 600, 1595), fill=(38, 80, 59))
+    try:
+        f = ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", 25)
+    except Exception:
+        f = ImageFont.load_default()
+    d.text((444, 1581), "voiceover.mp3", font=f, fill=(236, 242, 238), anchor="lm")
+    return im
+
+
+SHOT = {}
 for name in ("studio", "audio", "sounds", "export"):
     im = Image.open(os.path.join(SHOTS, f"app-{name}.png")).convert("RGB")
-    for w in (1200, 1600, 2400):
+    if name == "studio":
+        im = clean_studio(im)
+    SHOT[name] = im
+    for w in (1200, 1600, 2400, 3120):
         if name != "studio" and w != 1200:
             continue
-        r = im.resize((w, round(w * im.height / im.width)), Image.LANCZOS)
-        r.save(A("img", f"app-{name}-{w}.webp"), quality=84, method=6)
+        r = im if w == im.width else im.resize((w, round(w * im.height / im.width)), Image.LANCZOS)
+        r.save(A("img", f"app-{name}-{w}.webp"), quality=84 if w < 3000 else 82, method=6)
         if w == 1200:
             r.save(A("img", f"app-{name}-{w}.jpg"), quality=86, optimize=True, progressive=True)
 
+# لقطة الخريطة وحدها (من المعاينة) لبطاقات الشورتس والهوية
+SHOT["studio"].crop((161, 263, 1828, 1196)).resize((1000, 560), Image.LANCZOS).save(A("img", "scene-map-1000.webp"), quality=86, method=6)
+
 # ---------- صورة المشاركة (1200×630) ----------
 og = Image.new("RGB", (1200, 630), (246, 244, 239))
-shot = Image.open(os.path.join(SHOTS, "app-studio.png")).convert("RGB").resize((900, round(900 * 940 / 1560)), Image.LANCZOS)
+shot = SHOT["studio"].resize((900, round(900 * 940 / 1560)), Image.LANCZOS)
 mask = Image.new("L", shot.size, 0)
 ImageDraw.Draw(mask).rounded_rectangle((0, 0, shot.size[0], shot.size[1]), 22, fill=255)
 sh = Image.new("RGBA", (1200, 630), (0, 0, 0, 0))
@@ -60,13 +79,11 @@ except Exception:
 d.text((1050, 95), "TinyStudio", font=f1, fill=(23, 23, 26), anchor="rm")
 og.save(A("img", "og.jpg"), quality=88, optimize=True)
 
-# ---------- المشهد ثلاثي الأبعاد (esbuild) ----------
+# ---------- السكربتات (esbuild): المشهد ثلاثي الأبعاد + سكربت الصفحة ----------
 esbuild = os.path.join(DEPS, "esbuild", "bin", "esbuild")
-subprocess.run(
-    ["node", esbuild, os.path.join(HERE, "src", "hero3d.js"), "--bundle", "--format=esm", "--minify", "--target=es2020", "--legal-comments=none", f"--outfile={A('js', 'hero3d.js')}"],
-    check=True,
-    env={**os.environ, "NODE_PATH": DEPS},
-)
+common = ["--bundle", "--format=esm", "--minify", "--target=es2020", "--legal-comments=none"]
+subprocess.run(["node", esbuild, os.path.join(HERE, "src", "hero3d.js"), *common, f"--outfile={A('js', 'hero3d.js')}"], check=True, env={**os.environ, "NODE_PATH": DEPS})
+subprocess.run(["node", esbuild, os.path.join(HERE, "src", "site", "main.js"), *common, "--external:/assets/*", f"--outfile={A('js', 'site.js')}"], check=True)
 
 # ---------- الخصوصية والشروط (من نصوص البرنامج نفسه) ----------
 HEAD = open(os.path.join(PUB, "index.html"), encoding="utf8").read()
