@@ -6,28 +6,40 @@
   <title>سياسة الخصوصية · TinyStudio | واضح برو</title>
   <meta name="description" content="كيف يتعامل TinyStudio مع بياناتك: ما الذي يبقى على جهازك، وما الذي يصل إلى خادم الاشتراكات." />
   <meta name="theme-color" content="#F6F4EF" />
+  <link rel="canonical" href="https://wadih.pro/privacy/" />
   <link rel="icon" href="/assets/img/icon-64.png" />
-  <link rel="stylesheet" href="/assets/css/site.css?v=0af844df88" />
+  <link rel="apple-touch-icon" href="/assets/img/icon-256.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="واضح برو" />
+  <meta property="og:locale" content="ar_IQ" />
+  <meta property="og:title" content="سياسة الخصوصية · TinyStudio | واضح برو" />
+  <meta property="og:description" content="كيف يتعامل TinyStudio مع بياناتك: ما الذي يبقى على جهازك، وما الذي يصل إلى خادم الاشتراكات." />
+  <meta property="og:image" content="https://wadih.pro/assets/img/og.jpg" />
+  <meta property="og:url" content="https://wadih.pro/privacy/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preload" href="/assets/fonts/plex-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/assets/fonts/alexandria-ar-600.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/assets/css/site.css?v=ca18eb2134" />
 </head>
-<body>
+<body data-page="doc" data-nav="">
+  <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
   <div class="grain" aria-hidden="true"></div>
   <div class="scroll-progress" aria-hidden="true"></div>
 
-  <!-- الشريط العائم -->
   <header class="nav-wrap">
     <nav class="nav" aria-label="القائمة الرئيسية">
-      <a class="brand" href="/" aria-label="TinyStudio">
+      <a class="brand" href="/" aria-label="TinyStudio، الصفحة الرئيسية">
         <img src="/assets/img/icon-64.png" alt="" width="28" height="28" />
         <span class="brand-name">TinyStudio</span>
       </a>
       <div class="nav-links">
-        <a href="/#product">الواجهة</a>
-        <a href="/#demo">جرّبه</a>
-        <a href="/#features">المزايا</a>
-        <a href="/#how">طريقة العمل</a>
-        <a href="/#faq">الأسئلة</a>
+        <a href="/#features" data-nav="features">المزايا</a>
+        <a href="/pricing/" data-nav="pricing">الأسعار</a>
+        <a href="/help/" data-nav="help">المساعدة</a>
+        <a href="/changelog/" data-nav="changelog">التحديثات</a>
+        <a href="/about/" data-nav="about">واضح برو</a>
       </div>
-      <a class="btn btn-ink btn-sm nav-cta" href="/download" data-download>
+      <a class="btn btn-ink btn-sm nav-cta" href="/install/?start=1" data-download>
         <span>تحميل</span>
         <span class="btn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14" /></svg></span>
       </a>
@@ -35,74 +47,77 @@
     </nav>
   </header>
   <div class="menu" aria-hidden="true">
-    <a href="/#product">الواجهة</a>
-    <a href="/#demo">جرّبه</a>
     <a href="/#features">المزايا</a>
-    <a href="/#how">طريقة العمل</a>
-    <a href="/#faq">الأسئلة</a>
-    <a href="/download" data-download class="menu-dl">تحميل لويندوز</a>
+    <a href="/pricing/">الأسعار</a>
+    <a href="/help/">المساعدة</a>
+    <a href="/changelog/">التحديثات</a>
+    <a href="/about/">واضح برو</a>
+    <a href="/install/?start=1" data-download class="menu-dl">تحميل لويندوز</a>
   </div>
 
-  <main class="doc">
-    <span class="eyebrow reveal in"><i class="dot"></i>TinyStudio</span>
-    <h1>سياسة الخصوصية لـ TinyStudio</h1>
-    <p class="updated">آخر تحديث: كانون الأول 2026</p>
-    <p>بالمختصر: حلقاتك ونصوصك وملفاتك تبقى على جهازك. سيرفر الاشتراكات يعرف بس الي يحتاجه حتى يشغّل الاشتراك، ويه إحصائيات استخدام عامة تگدر تطفيها.</p>
-    <h2>1. شنو يوصل لسيرفر الاشتراكات</h2>
-    <p>عند التفعيل، وبالتحقق الدوري (تقريباً كل كم ساعة):</p>
-    <ul>
-    <li>كود الاشتراك.</li>
-    <li>بصمة الجهاز: رقم مشفّر (hash) من معرّف ويندوز، ما يكشف معلومات عنك، وفايدته يربط الكود بجهازك.</li>
-    <li>اسم الحاسبة كما هو بويندوز، حتى تميّز أجهزتك بالإعدادات.</li>
-    <li>نسخة البرنامج.</li>
-    <li>كود الدعوة، إذا كتبته وقت التفعيل.</li>
-    </ul>
-    <h2>2. إحصائيات الاستخدام (تگدر تطفيها)</h2>
-    <p>ويه التحقق الدوري، إذا خيار «مشاركة إحصائيات الاستخدام» شغّال (شغّال افتراضياً):</p>
-    <ul>
-    <li>عدد توكنز Claude المستخدمة (أرقام بس)، وعدد الرسائل، والكلفة التقريبية.</li>
-    <li>كم مرة استخدمت كل ميزة (مثل التصدير والشورتس وحزمة النشر).</li>
-    </ul>
-    <p>هذه أرقام بس. ما يوصل أي نص كتبته، ولا محتوى حلقاتك، ولا أسماء ملفاتك. تطفيها من الإعدادات ← عام.</p>
-    <h2>3. تقارير الأخطاء (بموافقتك)</h2>
-    <p>إذا صار خطأ، البرنامج يسألك قبل ما يرسل تقرير (أو حسب اختيارك بالإعدادات: اسألني، دائماً، أبداً). التقرير بيه رسالة الخطأ ومكانه بكود البرنامج ونسخة البرنامج. مسارات الملفات تنشال منه قبل الإرسال.</p>
-    <h2>4. Claude</h2>
-    <p>محادثاتك ويه Claude، والملفات الي يقراها، تروح مباشرة من جهازك لـ Anthropic عن طريق حسابك، وتخضع لسياسة خصوصية Anthropic. TinyStudio وصاحبه ما يشوفونها.</p>
-    <h2>5. مكتبة الصوتيات</h2>
-    <p>كلمات البحث تروح من جهازك مباشرة لخدمة Openverse (وإذا ما ردت، عن طريق سيرفر TinyStudio)، بدون أي معلومات عنك غير عنوان الاتصال الي يوصل لأي موقع. الملفات تنزل مباشرة من مواقع أصحابها (مثل Jamendo وFreesound) وتنحفظ على جهازك.</p>
-    <h2>6. وين تنحفظ البيانات</h2>
-    <ul>
-    <li>على جهازك: الحلقات، والإعدادات، وسجل المحادثات، والنسخ الاحتياطية للمونتاج.</li>
-    <li>على سيرفر الاشتراكات (Cloudflare): الأكواد، والأجهزة المرتبطة بيها، والإحصائيات اليومية، وتقارير الأخطاء، ونسخة احتياطية يومية منها.</li>
-    <li>نحتفظ ببيانات الاشتراك طول ما الاشتراك موجود. سجل الأحداث وتقارير الأخطاء تنحذف تلقائياً بعد 6 أشهر، والإحصائيات اليومية بعد حوالي سنة.</li>
-    </ul>
-    <h2>7. منو يشوفها</h2>
-    <p>بس صاحب البرنامج، من لوحة الإدارة. ما نبيع البيانات ولا نشاركها ويه أي جهة إعلانية.</p>
-    <h2>8. حقوقك</h2>
-    <p>تگدر تطفي الإحصائيات وتقارير الأخطاء بأي وقت، وتشيل جهازك من الاشتراك من الإعدادات ← الاشتراك، أو تطلب من البائع يحذف بياناتك من السيرفر.</p>
-    <h2>9. تغيير السياسة</h2>
-    <p>إذا تغيرت هذه السياسة بشكل مهم، يوصلك إعلان داخل البرنامج.</p>
+  <main id="main">
+    <article class="doc">
+      <span class="label"><b>✦</b>TinyStudio</span>
+      <h1>سياسة الخصوصية لـ TinyStudio</h1>
+      <p class="updated">آخر تحديث: كانون الأول 2026</p>
+      <p>بالمختصر: حلقاتك ونصوصك وملفاتك تبقى على جهازك. سيرفر الاشتراكات يعرف بس الي يحتاجه حتى يشغّل الاشتراك، ويه إحصائيات استخدام عامة تگدر تطفيها.</p>
+      <h2>1. شنو يوصل لسيرفر الاشتراكات</h2>
+      <p>عند التفعيل، وبالتحقق الدوري (تقريباً كل كم ساعة):</p>
+      <ul>
+      <li>كود الاشتراك.</li>
+      <li>بصمة الجهاز: رقم مشفّر (hash) من معرّف ويندوز، ما يكشف معلومات عنك، وفايدته يربط الكود بجهازك.</li>
+      <li>اسم الحاسبة كما هو بويندوز، حتى تميّز أجهزتك بالإعدادات.</li>
+      <li>نسخة البرنامج.</li>
+      <li>كود الدعوة، إذا كتبته وقت التفعيل.</li>
+      </ul>
+      <h2>2. إحصائيات الاستخدام (تگدر تطفيها)</h2>
+      <p>ويه التحقق الدوري، إذا خيار «مشاركة إحصائيات الاستخدام» شغّال (شغّال افتراضياً):</p>
+      <ul>
+      <li>عدد توكنز Claude المستخدمة (أرقام بس)، وعدد الرسائل، والكلفة التقريبية.</li>
+      <li>كم مرة استخدمت كل ميزة (مثل التصدير والشورتس وحزمة النشر).</li>
+      </ul>
+      <p>هذه أرقام بس. ما يوصل أي نص كتبته، ولا محتوى حلقاتك، ولا أسماء ملفاتك. تطفيها من الإعدادات ← عام.</p>
+      <h2>3. تقارير الأخطاء (بموافقتك)</h2>
+      <p>إذا صار خطأ، البرنامج يسألك قبل ما يرسل تقرير (أو حسب اختيارك بالإعدادات: اسألني، دائماً، أبداً). التقرير بيه رسالة الخطأ ومكانه بكود البرنامج ونسخة البرنامج. مسارات الملفات تنشال منه قبل الإرسال.</p>
+      <h2>4. Claude</h2>
+      <p>محادثاتك ويه Claude، والملفات الي يقراها، تروح مباشرة من جهازك لـ Anthropic عن طريق حسابك، وتخضع لسياسة خصوصية Anthropic. TinyStudio وصاحبه ما يشوفونها.</p>
+      <h2>5. مكتبة الصوتيات</h2>
+      <p>كلمات البحث تروح من جهازك مباشرة لخدمة Openverse (وإذا ما ردت، عن طريق سيرفر TinyStudio)، بدون أي معلومات عنك غير عنوان الاتصال الي يوصل لأي موقع. الملفات تنزل مباشرة من مواقع أصحابها (مثل Jamendo وFreesound) وتنحفظ على جهازك.</p>
+      <h2>6. وين تنحفظ البيانات</h2>
+      <ul>
+      <li>على جهازك: الحلقات، والإعدادات، وسجل المحادثات، والنسخ الاحتياطية للمونتاج.</li>
+      <li>على سيرفر الاشتراكات (Cloudflare): الأكواد، والأجهزة المرتبطة بيها، والإحصائيات اليومية، وتقارير الأخطاء، ونسخة احتياطية يومية منها.</li>
+      <li>نحتفظ ببيانات الاشتراك طول ما الاشتراك موجود. سجل الأحداث وتقارير الأخطاء تنحذف تلقائياً بعد 6 أشهر، والإحصائيات اليومية بعد حوالي سنة.</li>
+      </ul>
+      <h2>7. منو يشوفها</h2>
+      <p>بس صاحب البرنامج، من لوحة الإدارة. ما نبيع البيانات ولا نشاركها ويه أي جهة إعلانية.</p>
+      <h2>8. حقوقك</h2>
+      <p>تگدر تطفي الإحصائيات وتقارير الأخطاء بأي وقت، وتشيل جهازك من الاشتراك من الإعدادات ← الاشتراك، أو تطلب من البائع يحذف بياناتك من السيرفر.</p>
+      <h2>9. تغيير السياسة</h2>
+      <p>إذا تغيرت هذه السياسة بشكل مهم، يوصلك إعلان داخل البرنامج.</p>
+    </article>
   </main>
+
   <footer class="foot">
     <div class="foot-top">
       <div class="foot-brand">
         <div class="brand"><img src="/assets/img/icon-64.png" alt="" width="28" height="28" /><span class="brand-name">TinyStudio</span></div>
-        <p>منتج من <b>واضح برو</b> · Wadih Pro<br />أسّسها الحمزة.</p>
+        <p>استوديو فيديو عربي يبنيه Claude معك.<br />منتج من <b>واضح برو</b>، أسّسها الحمزة.</p>
+        <a class="foot-mail" href="mailto:support@wadih.pro" dir="ltr">support@wadih.pro</a>
       </div>
-      <div class="foot-links">
-        <div><span>المنتج</span><a href="/#demo">جرّبه</a><a href="/#features">المزايا</a><a href="/download" data-download>التحميل</a></div>
-        <div><span>الشركة</span><a href="/privacy/">سياسة الخصوصية</a><a href="/terms/">شروط الاستخدام</a><a href="/#faq">الأسئلة</a></div>
-      </div>
+      <nav class="foot-links" aria-label="روابط الموقع">
+        <div><span>المنتج</span><a href="/#features">المزايا</a><a href="/pricing/">الأسعار</a><a href="/showcase/">الأعمال</a><a href="/changelog/">سجل التحديثات</a></div>
+        <div><span>الدعم</span><a href="/install/">دليل التثبيت</a><a href="/help/">مركز المساعدة</a><a href="/pricing/#request">اطلب كود</a></div>
+        <div><span>الشركة</span><a href="/about/">عن واضح برو</a><a href="/privacy/">الخصوصية</a><a href="/terms/">الشروط</a></div>
+      </nav>
     </div>
+    <div class="foot-mark" aria-hidden="true">Wadih Pro</div>
     <div class="foot-bottom">
       <span>© 2026 واضح برو. جميع الحقوق محفوظة.</span>
       <span>Claude علامة تجارية لشركة Anthropic. TinyStudio منتج مستقل غير تابع لها.</span>
     </div>
   </footer>
-  <script type="module">
-    const b = document.querySelector('.burger');
-    b && b.addEventListener('click', () => document.body.classList.toggle('menu-open'));
-    document.querySelectorAll('.menu a').forEach((a) => a.addEventListener('click', () => document.body.classList.remove('menu-open')));
-  </script>
+
+  <script type="module" src="/assets/js/site.js?v=b4238d06da"></script>
 </body>
 </html>

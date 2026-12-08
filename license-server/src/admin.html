@@ -126,6 +126,16 @@ td.code { font-weight: 700; font-size: 13.5px; }
 .bar.cur i { background: linear-gradient(180deg, #ffd38a, var(--gold)); box-shadow: 0 0 0 2px rgba(229,168,79,.25); }
 .bar b { font-size: 11px; color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bar span { font-size: 11px; color: var(--muted); }
+.bar .dual { display: flex; align-items: flex-end; justify-content: center; gap: 3px; width: 100%; }
+.bar .dual i { max-width: 24px; }
+.bar .dual em { display: block; width: 100%; max-width: 12px; border-radius: 5px 5px 2px 2px; background: var(--green); }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 6px; vertical-align: -1px; }
+.sc-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.sc-item:last-child { border-bottom: 0; }
+.sc-item img { width: 96px; height: 54px; object-fit: cover; border-radius: 6px; background: var(--bg-2); flex: none; }
+.sc-item .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lead-done td { opacity: .5; }
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .payrow { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px dashed var(--line); }
 .payrow:last-child { border-bottom: 0; }
@@ -220,6 +230,7 @@ td.code { font-weight: 700; font-size: 13.5px; }
       <button data-v="codes" class="on">الأكواد</button>
       <button data-v="sales">المبيعات</button>
       <button data-v="insights">الإحصائيات</button>
+      <button data-v="site">الموقع<span class="cnt hidden" id="lead-cnt"></span></button>
       <button data-v="reports">التقارير<span class="cnt hidden" id="rep-cnt"></span></button>
       <button data-v="log">السجل</button>
       <button data-v="settings">الإعدادات</button>
@@ -373,6 +384,48 @@ td.code { font-weight: 700; font-size: 13.5px; }
     </section>
 
     <!-- التقارير -->
+    <!-- الموقع wadih.pro -->
+    <section id="v-site" class="hidden">
+      <div class="stats" id="site-stats" style="grid-template-columns: repeat(4, 1fr)"></div>
+      <div class="card">
+        <div class="card-h"><h2>التحميلات والتفعيلات كل يوم</h2><div class="sp"></div><div class="legend"><span><i style="background:var(--gold-2)"></i>تحميل من الموقع</span><span><i style="background:var(--green)"></i>تفعيل كود</span></div></div>
+        <div class="card-b"><div class="chart" id="dl-chart"></div><div class="muted small" id="dl-note" style="margin-top:10px"></div></div>
+      </div>
+      <div class="card gap">
+        <div class="card-h"><h2>طلبات الاشتراك من الموقع</h2><div class="sp"></div><span class="muted small">من نموذج «اطلب كود» بصفحة الأسعار</span><button class="btn sm" id="lead-refresh">تحديث</button></div>
+        <div class="card-b" style="padding:0"><table><thead><tr><th>الوقت</th><th>الاسم</th><th>التواصل</th><th>الباقة</th><th>المدة</th><th>العملة</th><th>ملاحظة</th><th></th></tr></thead><tbody id="lead-rows"></tbody></table><div class="empty hidden" id="no-leads">ماكو طلبات بعد.</div></div>
+      </div>
+      <div class="row">
+        <div class="card">
+          <div class="card-h"><h2>معرض الأعمال بالموقع</h2><div class="sp"></div><a class="btn sm ghost" href="https://wadih.pro/showcase/" target="_blank" rel="noopener">فتح الصفحة</a></div>
+          <div class="card-b">
+            <div style="display:flex; gap:8px">
+              <input class="field" id="sc-url" placeholder="رابط فيديو يوتيوب أو شورتس" dir="ltr" />
+              <select class="field" id="sc-kind" style="width:120px"><option value="video">فيديو</option><option value="short">شورتس</option></select>
+              <button class="btn gold" id="sc-add">إضافة</button>
+            </div>
+            <div class="muted small" style="margin:8px 0 6px">يطلع بصفحة «الأعمال»، وأول 3 فيديوهات تطلع بالصفحة الرئيسية. يتحدث بالموقع خلال دقيقتين.</div>
+            <div id="sc-list"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>النسخ المحمّلة</h2><div class="sp"></div><span class="muted small">كل التحميلات من الموقع</span></div>
+          <div class="card-b" id="dl-versions"></div>
+        </div>
+      </div>
+      <div class="card gap">
+        <div class="card-h"><h2>حماية نموذج «اطلب كود» (Cloudflare Turnstile)</h2><div class="sp"></div><span class="muted small">اختياري: النموذج محمي بدونه بحقل مخفي وحد 3 طلبات بالساعة</span></div>
+        <div class="card-b">
+          <div class="muted small" style="margin-bottom:10px">سوّ «Widget» من Cloudflare ← Turnstile للدومين wadih.pro، والصق المفتاحين هنا. إذا تفرغهم، تنطفي الحماية.</div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr auto; gap:8px">
+            <input class="field" id="ts-site" placeholder="Site key" dir="ltr" autocomplete="off" />
+            <input class="field" id="ts-secret" placeholder="Secret key" dir="ltr" type="password" autocomplete="off" />
+            <button class="btn gold" id="ts-save">حفظ</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="v-reports" class="hidden">
       <div class="card">
         <div class="card-h"><h2>تقارير الأخطاء من البرنامج</h2><div class="sp"></div><button class="btn sm" id="rep-refresh">تحديث</button><button class="btn sm danger" id="rep-clear">مسح الكل</button></div>
@@ -522,6 +575,9 @@ const FEAT_USE = {
 const FILTERS = [['all', 'الكل'], ['active', 'فعّالة'], ['unused', 'جديدة'], ['soon', 'تنتهي قريب'], ['expired', 'منتهية'], ['revoked', 'ملغية'], ['pro', 'احترافية'], ['basic', 'عادية']];
 const STATE = { active: 'فعّال', unused: 'جديد', expired: 'منتهي', revoked: 'ملغي' };
 const ERRORS = {
+  bad_video: 'رابط يوتيوب غلط.',
+  exists: 'هذا الفيديو مضاف من قبل.',
+  video_unavailable: 'الفيديو مو متاح (خاص أو محذوف).',
   wrong_password: 'كلمة السر غلط.',
   too_many: 'محاولات هواية. جرّب بعد ربع ساعة.',
   not_configured: 'كلمة سر اللوحة مو مضبوطة بالسيرفر بعد.',
@@ -674,7 +730,8 @@ $('#nav').addEventListener('click', (e) => {
 });
 function show(v) {
   $$('#nav button').forEach((x) => x.classList.toggle('on', x.dataset.v === v));
-  ['codes', 'sales', 'insights', 'reports', 'log', 'settings'].forEach((k) => $('#v-' + k).classList.toggle('hidden', k !== v));
+  ['codes', 'sales', 'insights', 'site', 'reports', 'log', 'settings'].forEach((k) => $('#v-' + k).classList.toggle('hidden', k !== v));
+  if (v === 'site') loadSite();
   if (v === 'insights') loadInsights();
   clearInterval(window.__liveT);
   if (v === 'insights') (window.__liveT = setInterval(() => !document.hidden && loadLive(), 15000));
@@ -699,6 +756,9 @@ async function loadStats() {
   const rc = $('#rep-cnt');
   rc.textContent = s.reports;
   rc.classList.toggle('hidden', !s.reports);
+  const lc = $('#lead-cnt');
+  lc.textContent = s.leadsNew || '';
+  lc.classList.toggle('hidden', !s.leadsNew);
 }
 $('#stats').addEventListener('click', (e) => {
   const c = e.target.closest('.stat');
@@ -1078,6 +1138,122 @@ $('#top-rows').addEventListener('click', (e) => {
   const tr = e.target.closest('tr');
   if (tr) openCode(tr.dataset.code);
 });
+
+// ---------- الموقع ----------
+const PLAN_AR = { 1: 'شهر', 3: '3 أشهر', 12: 'سنة' };
+const CUR_AR = { IQD: 'دينار', USD: 'دولار', SAR: 'ريال' };
+async function loadSite() {
+  let r, l, sc;
+  try {
+    [r, l, sc] = await Promise.all([api('site'), api('leads'), api('showcase')]);
+  } catch (e) {
+    return fail(e);
+  }
+  const days = [];
+  for (let i = 29; i >= 0; i--) days.push(new Date(r.now - i * DAY).toISOString().slice(0, 10));
+  const dl = Object.fromEntries(r.downloads.map((d) => [d.day, d.n]));
+  const ac = Object.fromEntries(r.activations.map((d) => [d.day, d.n]));
+  const sum = (m) => days.reduce((a, d) => a + (m[d] || 0), 0);
+  const d30 = sum(dl);
+  const a30 = sum(ac);
+  const card = (t, n, dot, sub = '') => `<div class="stat" style="cursor:default"><div class="t"><i class="dot ${dot}"></i>${t}</div><div class="n">${n}</div>${sub ? `<div class="muted small" style="margin-top:4px">${sub}</div>` : ''}</div>`;
+  $('#site-stats').innerHTML =
+    card('تحميلات اليوم', r.today || 0, 'gold') +
+    card('تحميلات آخر 30 يوم', d30, 'gold') +
+    card('تفعيلات آخر 30 يوم', a30, 'green', d30 ? `يعني ${Math.round((a30 / d30) * 100)}% من التحميلات` : '') +
+    card('كل التحميلات', r.total || 0, 'blue', 'من أول ما انحسبت');
+  const max = Math.max(1, ...days.map((d) => Math.max(dl[d] || 0, ac[d] || 0)));
+  $('#dl-chart').innerHTML = days
+    .map((d, i) => `<div class="bar ${i === 29 ? 'cur' : ''}" title="${d}: ${dl[d] || 0} تحميل · ${ac[d] || 0} تفعيل"><b>${dl[d] || ''}</b><div class="dual"><i style="height:${((dl[d] || 0) / max) * 150}px"></i><em style="height:${((ac[d] || 0) / max) * 150}px"></em></div><span>${i % 5 === 4 || i === 29 ? d.slice(8) : ''}</span></div>`)
+    .join('');
+  $('#dl-note').textContent = 'الأيام بتوقيت UTC. التحميل ينحسب لما يبدأ ملف التثبيت ينزل من wadih.pro، وتكملة تحميل منقطع ما تنحسب مرة ثانية.';
+  const vmax = Math.max(1, ...r.versions.map((v) => v.n));
+  $('#dl-versions').innerHTML = r.versions.length ? r.versions.map((v) => `<div class="payrow"><span class="lbl2 mono">${esc(v.version || '?')}</span><span class="track"><i style="width:${(v.n / vmax) * 100}%"></i></span><span class="val num">${v.n}</span></div>`).join('') : '<div class="muted small">ماكو تحميلات بعد.</div>';
+  paintLeads(l.leads);
+  paintShowcase(sc.items);
+  const lc = $('#lead-cnt');
+  lc.textContent = r.leadsNew || '';
+  lc.classList.toggle('hidden', !r.leadsNew);
+  $('#ts-site').value = (SETTINGS && SETTINGS.turnstile_site) || '';
+  $('#ts-secret').value = (SETTINGS && SETTINGS.turnstile_secret) || '';
+}
+function paintLeads(rows) {
+  $('#no-leads').classList.toggle('hidden', rows.length > 0);
+  $('#lead-rows').innerHTML = rows
+    .map(
+      (x) => `<tr class="${x.status === 'done' ? 'lead-done' : ''}" data-id="${x.id}">
+      <td class="muted small" title="${dateTime(x.at)}">${ago(x.at)}</td>
+      <td><div class="note">${esc(x.name)}</div>${x.country ? `<span class="muted small">${esc(x.country)}</span>` : ''}</td>
+      <td><span class="mono small" dir="auto">${esc(x.contact)}</span> <button class="btn sm ghost" data-copy="${esc(x.contact)}">نسخ</button></td>
+      <td>${x.tier ? tierBadge(x.tier) : '—'}</td>
+      <td>${PLAN_AR[x.plan] || '—'}</td>
+      <td>${CUR_AR[x.currency] || '—'}</td>
+      <td><div class="note" title="${esc(x.note)}">${esc(x.note) || '—'}</div></td>
+      <td style="white-space:nowrap">${x.status === 'done' ? '<button class="btn sm" data-act="new">رجّعه جديد</button>' : '<button class="btn sm" data-act="done">تمت ✓</button>'} <button class="btn sm danger" data-act="delete">حذف</button></td>
+    </tr>`,
+    )
+    .join('');
+}
+$('#lead-rows').addEventListener('click', async (e) => {
+  const c = e.target.closest('[data-copy]');
+  if (c) return copy(c.dataset.copy);
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const id = b.closest('tr').dataset.id;
+  if (b.dataset.act === 'delete' && !confirm('تحذف هذا الطلب؟')) return;
+  try {
+    await api('leads', { id, action: b.dataset.act });
+    const l = await api('leads');
+    paintLeads(l.leads);
+    loadStats().catch(() => {});
+  } catch (err) {
+    fail(err);
+  }
+});
+$('#lead-refresh').onclick = () => loadSite();
+function paintShowcase(items) {
+  $('#sc-list').innerHTML = items.length
+    ? items
+        .map(
+          (x, i) => `<div class="sc-item" data-id="${esc(x.id)}"><img src="https://i.ytimg.com/vi/${esc(x.id)}/mqdefault.jpg" alt="" loading="lazy" /><div class="t">${esc(x.title || x.id)}<div class="muted small">${x.kind === 'short' ? 'شورتس' : 'فيديو'}</div></div>
+          <button class="btn sm ghost" data-sc="up" ${i === 0 ? 'disabled' : ''}>↑</button><button class="btn sm ghost" data-sc="down" ${i === items.length - 1 ? 'disabled' : ''}>↓</button><button class="btn sm danger" data-sc="remove">شيل</button></div>`,
+        )
+        .join('')
+    : '<div class="muted small">ماكو أعمال بعد. الصفحة بالموقع تبين «أول الأعمال تنضاف هنا قريباً».</div>';
+}
+$('#sc-add').onclick = async () => {
+  const url = $('#sc-url').value.trim();
+  if (!url) return $('#sc-url').focus();
+  $('#sc-add').disabled = true;
+  try {
+    const r = await api('showcase', { action: 'add', url, kind: $('#sc-kind').value });
+    $('#sc-url').value = '';
+    paintShowcase(r.items);
+    toast('انضاف للموقع');
+  } catch (e) {
+    fail(e);
+  }
+  $('#sc-add').disabled = false;
+};
+$('#sc-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-sc]');
+  if (!b) return;
+  const id = b.closest('.sc-item').dataset.id;
+  try {
+    const r = await api('showcase', b.dataset.sc === 'remove' ? { action: 'remove', id } : { action: 'move', id, dir: b.dataset.sc });
+    paintShowcase(r.items);
+  } catch (err) {
+    fail(err);
+  }
+});
+$('#ts-save').onclick = async () => {
+  try {
+    SETTINGS = await api('settings', { turnstile_site: $('#ts-site').value.trim(), turnstile_secret: $('#ts-secret').value.trim() });
+    toast($('#ts-site').value.trim() ? 'انحفظ: الحماية شغالة' : 'انحفظ: الحماية مطفية');
+  } catch (e) {
+    fail(e);
+  }
+};
 
 // ---------- التقارير ----------
 async function loadReports(markSeen) {

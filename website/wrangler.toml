@@ -1,0 +1,10 @@
+# موقع wadih.pro على Cloudflare Pages
+# نفس قاعدة بيانات خادم الاشتراكات: الموقع يكتب عدّاد التحميلات وطلبات «اطلب كود»، واللوحة تقراها
+name = "wadih-pro"
+pages_build_output_dir = "public"
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tinystudio-licenses"
+database_id = "4d8288b5-d1cc-423f-b15f-e4ccccfa728b"

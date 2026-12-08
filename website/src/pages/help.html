@@ -1,0 +1,20 @@
+    <section class="page-hero hp-hero">
+      <span class="label up"><b>✦</b>مركز المساعدة</span>
+      <h1 class="up" data-split>كيف نساعدك؟</h1>
+      <div class="hp-search up">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.4-4.4" /></svg>
+        <input type="search" placeholder="ابحث: التصدير، الشورتس، الحدود…" aria-label="ابحث في مركز المساعدة" data-help-q autocomplete="off" />
+        <kbd aria-hidden="true">/</kbd>
+      </div>
+      <p class="hp-count up" data-help-count></p>
+    </section>
+    <section class="hp">
+      <nav class="hp-toc" aria-label="المواضيع">{{help_toc}}</nav>
+      <div class="hp-list">
+        {{help_articles}}
+        <div class="hp-empty" hidden data-help-empty>
+          <b>لم نجد شيئًا بهذا الاسم.</b>
+          <p>جرّب كلمة أخرى، أو راسلنا على <a href="mailto:support@wadih.pro" dir="ltr">support@wadih.pro</a> ونرد عليك.</p>
+        </div>
+      </div>
+    </section>

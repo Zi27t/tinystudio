@@ -1,7 +1,20 @@
 // /download: ملف التثبيت لآخر نسخة، ينزل من wadih.pro نفسه (نمرره من صفحة الإصدارات)
+// وكل تحميل ينحسب بجدول downloads_daily حتى يبين بلوحة المطور
 import { latest } from '../../lib/latest.js';
 
-export async function onRequestGet() {
+function count(env, version, request) {
+  if (!env.DB) return null;
+  // تكملة تحميل منقطع (Range من النص) ما تنحسب مرة ثانية
+  const range = request.headers.get('range') || '';
+  if (range && !/^bytes=0-/.test(range)) return null;
+  const day = new Date().toISOString().slice(0, 10);
+  return env.DB.prepare('INSERT INTO downloads_daily (day, version, n) VALUES (?, ?, 1) ON CONFLICT(day, version) DO UPDATE SET n = n + 1')
+    .bind(day, version)
+    .run()
+    .catch(() => {});
+}
+
+export async function onRequestGet({ request, env, waitUntil }) {
   let info;
   try {
     info = await latest();
@@ -10,6 +23,8 @@ export async function onRequestGet() {
   }
   const r = await fetch(info.url, { redirect: 'follow', cf: { cacheEverything: true, cacheTtl: 86400 } });
   if (!r.ok || !r.body) return new Response('تعذّر تجهيز ملف التثبيت. حاول بعد قليل.', { status: 502, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  const c = count(env, info.version, request);
+  if (c) waitUntil(c);
   const h = new Headers({
     'content-type': 'application/vnd.microsoft.portable-executable',
     'content-disposition': `attachment; filename="${info.file}"`,

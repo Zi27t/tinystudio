@@ -3,6 +3,10 @@ import { $, $$, reduced, finePointer, onView } from './util.js';
 import { initHero } from './hero.js';
 import { initDemo } from './demo.js';
 import { initBento, initHow } from './bento.js';
+import { initPricing } from './pricing.js';
+import { initPriceTeaser, initWorksStrip, initShowcase, initInstall, initChangelog, initHelp } from './pages.js';
+
+const PAGE = document.body.dataset.page || 'home';
 
 // ---------- كلمات العناوين ----------
 function splitWords(el) {
@@ -99,44 +103,36 @@ const setMenu = (on) => {
 burger.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
 $$('.menu a').forEach((a) => a.addEventListener('click', () => setMenu(false)));
 addEventListener('keydown', (e) => e.key === 'Escape' && setMenu(false));
-// القسم الحالي يتلوّن بالشريط
-const links = new Map($$('.nav-links a').map((a) => [a.getAttribute('href').slice(1), a]));
-const secIO = new IntersectionObserver(
-  (es) => {
-    for (const e of es) {
-      const a = links.get(e.target.id);
-      if (a && e.isIntersecting) {
-        links.forEach((l) => l.classList.remove('on'));
-        a.classList.add('on');
-      }
-    }
-  },
-  { rootMargin: '-45% 0px -50% 0px' },
-);
-['demo', 'features', 'how', 'faq'].forEach((id) => $('#' + id) && secIO.observe($('#' + id)));
+// الصفحة الحالية تتلوّن بالشريط، وبالرئيسية قسم المزايا وقت يبين
+const navKey = document.body.dataset.nav;
+$$('.nav-links a').forEach((a) => {
+  if (navKey && a.dataset.nav === navKey) {
+    a.classList.add('on');
+    a.setAttribute('aria-current', 'page');
+  }
+});
+if (PAGE === 'home') {
+  const feat = $('.nav-links a[data-nav="features"]');
+  const sec = $('#features');
+  if (feat && sec) new IntersectionObserver(([e]) => feat.classList.toggle('on', e.isIntersecting), { rootMargin: '-40% 0px -55% 0px' }).observe(sec);
+}
 
 // ---------- التحميل: آخر نسخة وحجمها ----------
 const mb = (n) => `${Math.round(n / 1048576)} MB`;
-fetch('/download/info', { cache: 'no-store' })
+const dlInfo = fetch('/download/info', { cache: 'no-store' })
   .then((r) => (r.ok ? r.json() : null))
-  .then((info) => {
-    if (!info || !info.version) return;
-    $$('[data-version]').forEach((el) => (el.textContent = `الإصدار ${info.version}`));
-    $$('[data-dl-meta]').forEach((el) => (el.textContent = `ويندوز 10 و11 · 64-bit · الإصدار ${info.version} · ${mb(info.size)}`));
-  })
-  .catch(() => {});
-const isWindows = /Windows/i.test(navigator.userAgent) || /Win/i.test(navigator.platform || '');
-const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-if (!isWindows) $('.os-note').hidden = false;
-$$('[data-download]').forEach((a) =>
-  a.addEventListener('click', (e) => {
-    if (mobile) {
-      e.preventDefault();
-      $('.os-note').hidden = false;
-      window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
-    }
-  }),
-);
+  .catch(() => null);
+dlInfo.then((info) => {
+  if (!info || !info.version) return;
+  $$('[data-version]').forEach((el) => (el.textContent = `الإصدار ${info.version}`));
+  $$('[data-version-short]').forEach((el) => (el.textContent = `نسخة ${info.version}`));
+  $$('[data-dl-meta]').forEach((el) => (el.textContent = `ويندوز 10 و11 · 64-bit · الإصدار ${info.version} · ${mb(info.size)}`));
+});
+// البرنامج لويندوز فقط: ملاحظة بالبداية للي فاتح من جهاز ثاني
+if (PAGE === 'home' && !(/Windows/i.test(navigator.userAgent) || /Win/i.test(navigator.platform || ''))) {
+  const note = $('.hero .os-note');
+  if (note) note.hidden = false;
+}
 
 // ---------- أزرار مغناطيسية ----------
 if (finePointer && !reduced) {
@@ -172,7 +168,22 @@ if (finePointer && !reduced) {
   }
 }
 
-initHero();
-initDemo();
-initBento();
-initHow();
+const run = (fn) => {
+  try {
+    fn();
+  } catch (e) {
+    console.warn(e);
+  }
+};
+if (PAGE === 'home') {
+  run(initHero);
+  run(initDemo);
+  run(initBento);
+  run(initHow);
+  run(initPriceTeaser);
+  run(initWorksStrip);
+} else if (PAGE === 'pricing') run(initPricing);
+else if (PAGE === 'install') run(() => initInstall(dlInfo));
+else if (PAGE === 'changelog') run(initChangelog);
+else if (PAGE === 'help') run(initHelp);
+else if (PAGE === 'showcase') run(initShowcase);

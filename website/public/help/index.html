@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>مركز المساعدة · TinyStudio | واضح برو</title>
+  <meta name="description" content="شرح كل جزء من TinyStudio: البداية، Claude والملاحظات، المونتاج، التصدير، الشورتس، حزمة النشر، والمزيد." />
+  <meta name="theme-color" content="#F6F4EF" />
+  <link rel="canonical" href="https://wadih.pro/help/" />
+  <link rel="icon" href="/assets/img/icon-64.png" />
+  <link rel="apple-touch-icon" href="/assets/img/icon-256.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="واضح برو" />
+  <meta property="og:locale" content="ar_IQ" />
+  <meta property="og:title" content="مركز المساعدة · TinyStudio | واضح برو" />
+  <meta property="og:description" content="شرح كل جزء من TinyStudio: البداية، Claude والملاحظات، المونتاج، التصدير، الشورتس، حزمة النشر، والمزيد." />
+  <meta property="og:image" content="https://wadih.pro/assets/img/og.jpg" />
+  <meta property="og:url" content="https://wadih.pro/help/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preload" href="/assets/fonts/plex-arabic-400.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/assets/fonts/alexandria-ar-600.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/assets/css/site.css?v=ca18eb2134" />
+</head>
+<body data-page="help" data-nav="help">
+  <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="scroll-progress" aria-hidden="true"></div>
+
+  <header class="nav-wrap">
+    <nav class="nav" aria-label="القائمة الرئيسية">
+      <a class="brand" href="/" aria-label="TinyStudio، الصفحة الرئيسية">
+        <img src="/assets/img/icon-64.png" alt="" width="28" height="28" />
+        <span class="brand-name">TinyStudio</span>
+      </a>
+      <div class="nav-links">
+        <a href="/#features" data-nav="features">المزايا</a>
+        <a href="/pricing/" data-nav="pricing">الأسعار</a>
+        <a href="/help/" data-nav="help">المساعدة</a>
+        <a href="/changelog/" data-nav="changelog">التحديثات</a>
+        <a href="/about/" data-nav="about">واضح برو</a>
+      </div>
+      <a class="btn btn-ink btn-sm nav-cta" href="/install/?start=1" data-download>
+        <span>تحميل</span>
+        <span class="btn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14" /></svg></span>
+      </a>
+      <button class="burger" type="button" aria-label="فتح القائمة" aria-expanded="false"><i></i><i></i></button>
+    </nav>
+  </header>
+  <div class="menu" aria-hidden="true">
+    <a href="/#features">المزايا</a>
+    <a href="/pricing/">الأسعار</a>
+    <a href="/help/">المساعدة</a>
+    <a href="/changelog/">التحديثات</a>
+    <a href="/about/">واضح برو</a>
+    <a href="/install/?start=1" data-download class="menu-dl">تحميل لويندوز</a>
+  </div>
+
+  <main id="main">
+    <section class="page-hero hp-hero">
+      <span class="label up"><b>✦</b>مركز المساعدة</span>
+      <h1 class="up" data-split>كيف نساعدك؟</h1>
+      <div class="hp-search up">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.4-4.4" /></svg>
+        <input type="search" placeholder="ابحث: التصدير، الشورتس، الحدود…" aria-label="ابحث في مركز المساعدة" data-help-q autocomplete="off" />
+        <kbd aria-hidden="true">/</kbd>
+      </div>
+      <p class="hp-count up" data-help-count></p>
+    </section>
+    <section class="hp">
+      <nav class="hp-toc" aria-label="المواضيع"><a href="#start">البداية</a>
+        <a href="#channels">القنوات</a>
+        <a href="#claude">Claude والملاحظات</a>
+        <a href="#limits">حدود الاستخدام والسياق</a>
+        <a href="#edit">المونتاج والأدوات</a>
+        <a href="#advanced">التعديل المتقدم للعناصر</a>
+        <a href="#captions">الترجمة التلقائية</a>
+        <a href="#export">التصدير والطابور</a>
+        <a href="#publish">حزمة النشر</a>
+        <a href="#shorts">صانع الشورتس</a>
+        <a href="#library">مكتبة الصوتيات</a>
+        <a href="#brand">هوية القناة</a>
+        <a href="#autoprod">طابور الإنتاج بالليل</a>
+        <a href="#transfer">نقل الحلقات</a>
+        <a href="#subscription">الاشتراك والدعوات</a>
+        <a href="#look">الشكل والمؤشر</a>
+        <a href="#trouble">إذا صار خلل</a></nav>
+      <div class="hp-list">
+        <article class="hp-art" id="start"><h2>البداية<a href="#start" aria-label="رابط هذا الموضوع">#</a></h2><p>TinyStudio يبني حلقات الفيديو بالكود ويه Claude، وبعدين تعدّلها بمونتاج مثل بريمير.</p><ol><li>اختار قناتك (أو سوّي قناة جديدة) من الصفحة الرئيسية.</li><li>اضغط «حلقة جديدة»، واكتب العنوان والنص، وضيف صوت التعليق والملفات.</li><li>افتح الحلقة واضغط «ابدأ الإنتاج». Claude يكتب خطة اللقطات أول، تراجعها وتوافق، وبعدين يبني اللقطات وحدة وحدة.</li><li>عدّل بالتايملاين أو اكتب ملاحظات لـ Claude، وبالأخير صدّر.</li></ol></article>
+        <article class="hp-art" id="channels"><h2>القنوات<a href="#channels" aria-label="رابط هذا الموضوع">#</a></h2><p>ثلاث أنواع:</p><ul><li>استوديو كامل: مجلد قناة بيه محرك وخط إنتاج خاص، TinyStudio يشتغل داخله.</li><li>قناة ستايل: أي مجلد بيه تعليمات القناة (CLAUDE.md أو STYLE.md) وخطوطها وصورها وسكلزها. الحلقات تنبني بستايلها.</li><li>بدون قناة: ستايل وثائقي نظيف.</li></ul><p>تبدّل القناة من الإعدادات ← القناة. أكثر من قناة ميزة احترافية.</p></article>
+        <article class="hp-art" id="claude"><h2>Claude والملاحظات<a href="#claude" aria-label="رابط هذا الموضوع">#</a></h2><p>تبويب Claude بالجنب، بشكل مثل Claude Code:</p><ul><li>اكتب أي ملاحظة بالعربي وهو يعدّل الحلقة (Ctrl+Enter للإرسال، وEnter سطر جديد).</li><li>«تفكير»: ملخص شنو جاي يفكر بيه، تفتحه بكلك.</li><li>«خطة العمل»: الخطوات الي كتبها Claude، والخطوة الحالية، وكم خلص منها.</li><li>الأدوات: كل ملف يقراه أو يعدّله وكل أمر يشغّله، بنقطة صفرة وهو شغال، وخضرة لما يخلص، وحمرة إذا فشل. كلك عليها تشوف التفاصيل.</li><li>سطر الحالة: شنو يسوي هسه وكم صارله، وEsc يوگّفه.</li><li>فوق: حجم المحادثة من المليون توكن. وتحت: الموديل ومستوى التفكير.</li><li>حدد لقطة أو مقطع زمني قبل ما تكتب، والملاحظة تروح لهذا الجزء بس.</li><li>🎤 المايكروفون: اضغط واحچي، وتنكتب ملاحظتك بالعربي على جهازك (بدون توكنز). Esc يلغي التسجيل.</li><li>«/» للأوامر: /كمّل، /وين وصلت، /خطة، /لخّص، /جلسة جديدة، /ميزانية… و«@» تذكر لقطة (@03) أو ملف (@script.md).</li><li>تكتب وClaude شغال: رسالتك تنتظر بالطابور فوق الكتابة، وتعدّلها أو تحذفها أو ترسلها هسه.</li><li>مرّر على أي رسالة: نسخ، وعلى رسائلك: عدّل وأرسل، أو أرسلها مرة ثانية. والبحث بالعدسة فوق (Ctrl+F).</li><li>«اسألني قبل» (تحت جنب الموديل): Claude يطلب موافقتك قبل الحذف وGit والتثبيت والأوامر الطويلة.</li><li>«ميزانية» فوق: سقف توكنز اختياري للحلقة، وينبهك قبل ما توصل.</li></ul><p>التعديلات البسيطة (توقيت، نصوص، صوت، انتقالات) تصير بملف المونتاج بدل الكود، فتوفر توكنز.</p></article>
+        <article class="hp-art" id="limits"><h2>حدود الاستخدام والسياق<a href="#limits" aria-label="رابط هذا الموضوع">#</a></h2><p>بالإعدادات ← حساب Claude تشوف حدود حسابك: الجلسة (تتجدد كل 5 ساعات) والأسبوع، ومتى تتجدد. ونفس النسب تطلع بشريط Claude داخل الحلقة.</p><p>نافذة السياق (بنفس الصفحة):</p><ul><li>مليون توكن (الافتراضي): Claude يتذكر كل المحادثة، ويلخّصها بس لما تقرب تمتلي.</li><li>موفّر: يلخّص عند 140 ألف. أوفر لحدود حسابك، والشغل نفسه محفوظ بالملفات.</li></ul><p>حتى توفر: خفّف مستوى التفكير أو استخدم Sonnet للتعديلات البسيطة من شريط الكتابة، وعدّل بالتايملاين بنفسك بدل ما تطلب من Claude الأشياء الصغيرة.</p></article>
+        <article class="hp-art" id="edit"><h2>المونتاج والأدوات<a href="#edit" aria-label="رابط هذا الموضوع">#</a></h2><p>التايملاين مثل بريمير: مسارات فيديو وصوت، أدوات (تحديد، قص C، تموّج، دحرجة، سرعة، انزلاق، قلم، يد، زوم)، In/Out، علامات، مجموعات، ونسخ ولصق الخصائص.</p><ul><li>Ctrl+Z تراجع، وسجل التراجع بتبويب «السجل».</li><li>جودة المعاينة (كاملة، نص، ربع) بشريط الشاشة، ووضع توفير الطاقة بالإعدادات.</li></ul></article>
+        <article class="hp-art" id="advanced"><h2>التعديل المتقدم للعناصر<a href="#advanced" aria-label="رابط هذا الموضوع">#</a></h2><p>دبل كلك على لقطة (أو زر «تعديل متقدم») حتى تعدّل العناصر داخلها: الشخصيات، والوسوم، والنصوص.</p><p>حرّك، وكبّر، ودوّر، وضيف كيفريمات وحركات دخول وخروج ومؤثرات، أو ضيف عناصر جديدة. كله بدون ما ينكتب كود.</p></article>
+        <article class="hp-art" id="captions"><h2>الترجمة التلقائية<a href="#captions" aria-label="رابط هذا الموضوع">#</a></h2><p>من قائمة تسلسل ← «ترجمة تلقائية من الصوت». تنكتب على جهازك بـ faster-whisper بدون توكنز، وتنضاف كنصوص على التايملاين. يحتاج Python (يتثبت من الإعدادات ← البيئة).</p></article>
+        <article class="hp-art" id="export"><h2>التصدير والطابور<a href="#export" aria-label="رابط هذا الموضوع">#</a></h2><p>زر «تصدير»: يوتيوب 1080p، و4K (احترافية)، وشورتس 1080×1920، ومسودة، وProRes، وصوت، وصورة.</p><ul><li>«أضف للطابور» يحط التصدير بطابور يشتغل بالخلفية حتى لو فتحت حلقة ثانية، وويندوز ينبهك لما يخلص.</li><li>الحلقة الأفقية تطلع بصيغة الشورتس عمودية بخلفية مضببة.</li></ul></article>
+        <article class="hp-art" id="publish"><h2>حزمة النشر<a href="#publish" aria-label="رابط هذا الموضوع">#</a></h2><p>زر «حزمة النشر» فوق الحلقة: Claude يكتب 3 عناوين ووصف وتاغات وفصول يوتيوب، ويختار 3 لحظات للصور المصغّرة. عدّل نص الصور ولونها ومكانه، واحفظ الحزمة بمجلد (صور PNG وملف youtube.txt). تكلف تقريباً 3 آلاف توكن.</p></article>
+        <article class="hp-art" id="shorts"><h2>صانع الشورتس<a href="#shorts" aria-label="رابط هذا الموضوع">#</a></h2><p>زر «شورتس» فوق الحلقة: يكتب كلام الحلقة على جهازك، وClaude يختار أقوى المقاطع. كل مقطع تختاره يصير حلقة عمودية جديدة بصوتها وترجمة كلمة كلمة، تفتحها وتضغط «ابدأ الإنتاج» حتى Claude يبنيها بنفس ستايل الحلقة الأصلية.</p></article>
+        <article class="hp-art" id="library"><h2>مكتبة الصوتيات<a href="#library" aria-label="رابط هذا الموضوع">#</a></h2><p>بالمكتبة ← تبويب «صوتيات»: ابحث عن موسيقى أو مؤثرات (مثلاً whoosh، piano، applause). كلها برخص تسمح بالاستخدام التجاري والتعديل (CC0 وCC BY وCC BY-SA)، من Jamendo وFreesound وغيرها.</p><ul><li>▶ تسمع قبل.</li><li>+ تضيفها للتايملاين عند المؤشر (الموسيقى لمسار الموسيقى)، وتگدر تسحبها.</li><li>الأعمال الي تطلب ذكر صاحبها تنضاف حقوقها تلقائياً لوصف حزمة النشر.</li></ul></article>
+        <article class="hp-art" id="brand"><h2>هوية القناة<a href="#brand" aria-label="رابط هذا الموضوع">#</a></h2><p>بالإعدادات ← القناة ← هوية القناة: اختار الشعار (PNG) ومكانه وحجمه وشفافيته، والمقدمة والخاتمة (فيديو أو صورة)، ولون أشرطة الأسماء. شغّل «أضفها تلقائياً للتصدير» وتنضاف لكل تصدير، أو بدّلها من نافذة التصدير.</p><p>أشرطة الأسماء الجاهزة تلگاها بالمكتبة ← عناصر.</p></article>
+        <article class="hp-art" id="autoprod"><h2>طابور الإنتاج بالليل<a href="#autoprod" aria-label="رابط هذا الموضوع">#</a></h2><p>بالصفحة الرئيسية اضغط «طابور الإنتاج» واختار الحلقات (أو كلك يمين على حلقة ← «أضف لطابور الإنتاج»)، وبعدين «ابدأ». Claude يبني الحلقات ورا بعض بدون ما يوقف للموافقة على الخطة، والحاسبة ما تنام أثناءها، والصبح يوصلك تنبيه بكل حلقة خلصت. إذا خلص حد Claude، ينتظر لحد ما يتجدد ويكمّل وحده. وإذا فتحت حلقة وهي تنبني، تشوف Claude يشتغل بيها مباشرة.</p><p>(للحلقات المستقلة وقنوات الستايل. خلي البرنامج مفتوح، تگدر تصغّره.)</p></article>
+        <article class="hp-art" id="transfer"><h2>نقل الحلقات<a href="#transfer" aria-label="رابط هذا الموضوع">#</a></h2><p>من «ملف ← تصدير الحلقة كملف» (أو كلك يمين على الحلقة بالصفحة الرئيسية): الحلقة كلها (اللقطات، والمونتاج، والصوت، والصور، والخطوط) تصير ملف واحد .tinystudio.</p><p>بالحاسبة الثانية: زر «استيراد حلقة» بالصفحة الرئيسية، أو دبل كلك على الملف. الملفات الخارجية الي بالتايملاين تنضاف ويه الحلقة.</p><p>(لحلقات TinyStudio المستقلة وقنوات الستايل، مو أفلام الاستوديو الكامل.)</p></article>
+        <article class="hp-art" id="subscription"><h2>الاشتراك والدعوات<a href="#subscription" aria-label="رابط هذا الموضوع">#</a></h2><p>بالإعدادات ← الاشتراك: باقتك، والميزات المفتوحة، ومتى ينتهي، وزر «شيل الاشتراك من هذا الجهاز» قبل ما تغيّر حاسبتك.</p><p>كود دعوتك ورابطه هناك هم: كل صديق يشترك بيه تاخذ أيام مجانية، وهو ياخذ هدية.</p></article>
+        <article class="hp-art" id="look"><h2>الشكل والمؤشر<a href="#look" aria-label="رابط هذا الموضوع">#</a></h2><p>من الإعدادات ← عام:</p><ul><li>الثيم: أسود، رصاصي، أبيض.</li><li>شكل الواجهة: كلاسيكي، أو حديث مثل ماك، ولون التمييز.</li><li>مؤشر الماوس: عادي مال ويندوز، أو مثل ماك: سهم ومؤشر كتابة مثل الماكبوك، وتمييز ناعم ينزلق بين الأزرار وأنت تمرر عليها.</li><li>وضع توفير الطاقة: يطفي الحركات والتضبيب (والتمييز التفاعلي) للابتوب.</li></ul></article>
+        <article class="hp-art" id="trouble"><h2>إذا صار خلل<a href="#trouble" aria-label="رابط هذا الموضوع">#</a></h2><ul><li>النسخ واللصق: Ctrl+C وCtrl+V، أو كلك يمين على أي نص أو خانة كتابة.</li><li>المعاينة واكفة: اضغط F5، أو سكّر الحلقة وافتحها.</li><li>البرنامج انطفى: أول ما تفتحه يعرض يرجعك لنفس الحلقة ونفس الثانية.</li><li>Claude ما يرد: تأكد من تسجيل الدخول بالإعدادات ← حساب Claude، ومن حدود الاستخدام.</li><li>نسخ احتياطية للمونتاج: «ملف ← النسخ الاحتياطية».</li><li>إذا تكرر خطأ، خلي «تقارير الأخطاء» شغالة حتى يوصل لصاحب البرنامج.</li></ul></article>
+        <div class="hp-empty" hidden data-help-empty>
+          <b>لم نجد شيئًا بهذا الاسم.</b>
+          <p>جرّب كلمة أخرى، أو راسلنا على <a href="mailto:support@wadih.pro" dir="ltr">support@wadih.pro</a> ونرد عليك.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="foot-top">
+      <div class="foot-brand">
+        <div class="brand"><img src="/assets/img/icon-64.png" alt="" width="28" height="28" /><span class="brand-name">TinyStudio</span></div>
+        <p>استوديو فيديو عربي يبنيه Claude معك.<br />منتج من <b>واضح برو</b>، أسّسها الحمزة.</p>
+        <a class="foot-mail" href="mailto:support@wadih.pro" dir="ltr">support@wadih.pro</a>
+      </div>
+      <nav class="foot-links" aria-label="روابط الموقع">
+        <div><span>المنتج</span><a href="/#features">المزايا</a><a href="/pricing/">الأسعار</a><a href="/showcase/">الأعمال</a><a href="/changelog/">سجل التحديثات</a></div>
+        <div><span>الدعم</span><a href="/install/">دليل التثبيت</a><a href="/help/">مركز المساعدة</a><a href="/pricing/#request">اطلب كود</a></div>
+        <div><span>الشركة</span><a href="/about/">عن واضح برو</a><a href="/privacy/">الخصوصية</a><a href="/terms/">الشروط</a></div>
+      </nav>
+    </div>
+    <div class="foot-mark" aria-hidden="true">Wadih Pro</div>
+    <div class="foot-bottom">
+      <span>© 2026 واضح برو. جميع الحقوق محفوظة.</span>
+      <span>Claude علامة تجارية لشركة Anthropic. TinyStudio منتج مستقل غير تابع لها.</span>
+    </div>
+  </footer>
+
+  <script type="module" src="/assets/js/site.js?v=b4238d06da"></script>
+</body>
+</html>

@@ -27,6 +27,10 @@ const DEFAULT_SETTINGS = {
   ref_enabled: '1',
   ref_days_referrer: '7',
   ref_days_friend: '7',
+  // الموقع wadih.pro: الأعمال المعروضة (JSON [{id, kind, title}]) ومفاتيح Turnstile لنموذج «اطلب كود»
+  showcase: '[]',
+  turnstile_site: '',
+  turnstile_secret: '',
 };
 const dayKey = (t = Date.now()) => new Date(t + 3 * 3600e3).toISOString().slice(0, 10); // يوم بتوقيت بغداد
 const normRef = (s) => {
@@ -174,6 +178,19 @@ function tiersOf(s) {
     basic = (JSON.parse(s.tiers || '{}').basic || []).filter((f) => FEATURES.includes(f));
   } catch {}
   return { basic, pro: [...FEATURES] };
+}
+function ytId(url) {
+  const s = String(url || '').trim();
+  const m = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([A-Za-z0-9_-]{11})/.exec(s) || /^([A-Za-z0-9_-]{11})$/.exec(s);
+  return m ? m[1] : '';
+}
+function showcaseOf(s) {
+  try {
+    const a = JSON.parse(s.showcase || '[]');
+    return Array.isArray(a) ? a.filter((x) => x && /^[A-Za-z0-9_-]{11}$/.test(x.id || '')) : [];
+  } catch {
+    return [];
+  }
 }
 function announceOf(s) {
   try {
@@ -390,8 +407,9 @@ async function report(req, env) {
 // ---------- النسخة الاحتياطية ----------
 async function snapshot(env) {
   const all = async (sql) => (await env.DB.prepare(sql).all()).results || [];
-  const [codes, devices, sales, settings] = await Promise.all([all('SELECT * FROM codes'), all('SELECT * FROM devices'), all('SELECT * FROM sales'), all('SELECT * FROM settings')]);
-  return { app: 'tinystudio-license', v: 2, at: Date.now(), codes, devices, sales, settings };
+  const safe = (sql) => all(sql).catch(() => []);
+  const [codes, devices, sales, settings, leads, downloads] = await Promise.all([all('SELECT * FROM codes'), all('SELECT * FROM devices'), all('SELECT * FROM sales'), all('SELECT * FROM settings'), safe('SELECT * FROM leads'), safe('SELECT * FROM downloads_daily')]);
+  return { app: 'tinystudio-license', v: 3, at: Date.now(), codes, devices, sales, settings, leads, downloads };
 }
 // تنظيف دوري (مثل ما مكتوب بسياسة الخصوصية): السجل والتقارير بعد 6 أشهر، والإحصائيات اليومية بعد 400 يوم
 async function prune(env) {
@@ -476,7 +494,7 @@ async function admin(req, env, route, url) {
 
   if (route === 'stats' && req.method === 'GET') {
     const month = new Date(now + 3 * 3600e3).toISOString().slice(0, 7);
-    const [all, revoked, unused, expired, devices, recent, soon, rev, reports] = await Promise.all([
+    const [all, revoked, unused, expired, devices, recent, soon, rev, reports, leads] = await Promise.all([
       q1('SELECT COUNT(*) AS n FROM codes'),
       q1("SELECT COUNT(*) AS n FROM codes WHERE status = 'revoked'"),
       q1("SELECT COUNT(*) AS n FROM codes WHERE status != 'revoked' AND activated_at IS NULL"),
@@ -486,6 +504,7 @@ async function admin(req, env, route, url) {
       q1("SELECT COUNT(*) AS n FROM codes WHERE status != 'revoked' AND expires_at IS NOT NULL AND expires_at > ? AND expires_at <= ?", now, now + 7 * DAY),
       q1(`SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS n FROM sales WHERE ${MONTH_SQL} = ?`, month),
       q1('SELECT COUNT(*) AS n FROM reports WHERE seen = 0'),
+      q1("SELECT COUNT(*) AS n FROM leads WHERE status = 'new'").catch(() => ({ n: 0 })),
     ]);
     return {
       codes: all.n,
@@ -499,6 +518,7 @@ async function admin(req, env, route, url) {
       revenueMonth: rev.total,
       salesMonth: rev.n,
       reports: reports.n,
+      leadsNew: leads.n,
     };
   }
 
@@ -706,6 +726,58 @@ async function admin(req, env, route, url) {
       .map((k) => env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(k, clip(b[k], 2000)));
     if (stmts.length) await env.DB.batch(stmts);
     return { ...(await getSettings(env)), features: FEATURES };
+  }
+
+  // ---------- الموقع wadih.pro ----------
+  if (route === 'site' && req.method === 'GET') {
+    const utc = (t) => new Date(t).toISOString().slice(0, 10);
+    const [dl, act, tot, today, ver, leadsNew] = await Promise.all([
+      qa('SELECT day, SUM(n) AS n FROM downloads_daily WHERE day >= ? GROUP BY day', utc(now - 29 * DAY)),
+      qa("SELECT strftime('%Y-%m-%d', activated_at / 1000, 'unixepoch') AS day, COUNT(*) AS n FROM codes WHERE activated_at >= ? GROUP BY day", now - 30 * DAY),
+      q1('SELECT COALESCE(SUM(n), 0) AS n FROM downloads_daily'),
+      q1('SELECT COALESCE(SUM(n), 0) AS n FROM downloads_daily WHERE day = ?', utc(now)),
+      qa('SELECT version, SUM(n) AS n FROM downloads_daily GROUP BY version ORDER BY n DESC LIMIT 8'),
+      q1("SELECT COUNT(*) AS n FROM leads WHERE status = 'new'"),
+    ]);
+    return { now, downloads: dl, activations: act, total: tot.n, today: today.n, versions: ver, leadsNew: leadsNew.n };
+  }
+  if (route === 'leads' && req.method === 'GET') {
+    const rows = await qa("SELECT id, at, name, contact, tier, plan, currency, note, country, status FROM leads ORDER BY CASE status WHEN 'new' THEN 0 ELSE 1 END, at DESC LIMIT 300");
+    return { now, leads: rows };
+  }
+  if (route === 'leads' && req.method === 'POST') {
+    const b = await body(req);
+    const id = Number(b.id) || 0;
+    if (b.action === 'delete') await env.DB.prepare('DELETE FROM leads WHERE id = ?').bind(id).run();
+    else if (b.action === 'done' || b.action === 'new') await env.DB.prepare('UPDATE leads SET status = ? WHERE id = ?').bind(b.action, id).run();
+    else throw new HttpError(400, 'bad_action');
+    return { ok: true };
+  }
+  if (route === 'showcase' && req.method === 'GET') {
+    const s = await getSettings(env);
+    return { items: showcaseOf(s) };
+  }
+  if (route === 'showcase' && req.method === 'POST') {
+    const b = await body(req);
+    let items = showcaseOf(await getSettings(env));
+    if (b.action === 'add') {
+      const url = clip(b.url, 300);
+      const id = ytId(url);
+      if (!id) throw new HttpError(400, 'bad_video');
+      if (items.some((x) => x.id === id)) throw new HttpError(409, 'exists');
+      const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id)).catch(() => null);
+      if (!r || !r.ok) throw new HttpError(400, 'video_unavailable');
+      const meta = await r.json().catch(() => ({}));
+      const kind = /\/shorts\//.test(url) || b.kind === 'short' ? 'short' : 'video';
+      items = [{ id, kind, title: clip(meta.title || '', 140) }, ...items].slice(0, 40);
+    } else if (b.action === 'remove') items = items.filter((x) => x.id !== b.id);
+    else if (b.action === 'move') {
+      const i = items.findIndex((x) => x.id === b.id);
+      const j = i + (b.dir === 'up' ? -1 : 1);
+      if (i >= 0 && j >= 0 && j < items.length) [items[i], items[j]] = [items[j], items[i]];
+    } else throw new HttpError(400, 'bad_action');
+    await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind('showcase', JSON.stringify(items)).run();
+    return { items };
   }
 
   if (route === 'log' && req.method === 'GET') {
