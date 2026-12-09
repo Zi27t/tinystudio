@@ -562,9 +562,25 @@ async function sendNote() {
     text = `${kind}${ids.length ? ` (اللقطات: ${ids.join('، ')})` : ''}:\n${note}`;
   }
   if (typeof expandMentions === 'function') text = expandMentions(text);
+  // 1.3: صورة الفريم (ويه الرسم)، ودبوس على التايملاين، و«3 نسخ» (notes13.js)
+  const x = typeof noteExtras === 'function' ? await noteExtras(note, t) : null;
+  if (x === false) return;
+  if (x && x.suffix) text += x.suffix;
+  if (x && x.kindAdd) kind = (kind || 'ملاحظة') + x.kindAdd;
   if (E.edl) text += `\n\n[سياق من TinyStudio]\n${selectionContext()}`;
-  if (await sendToClaude(text, kind, note)) $('#note').value = '';
+  if (await sendToClaude(text, kind, note, false, x ? { image: x.image || undefined, pin: x.pin || undefined } : {})) {
+    $('#note').value = '';
+    if (typeof noteSent === 'function') noteSent();
+  }
 }
+// 1.3: تحديث إجباري وصل وأنت شغال: نحفظ المونتاج فوراً قبل ما تطلع شاشة التحديث
+ts.on('app:flush', async () => {
+  try {
+    clearTimeout(saveTimer);
+    if (E.edl) await ts.saveEdl(E.edl);
+  } catch {}
+  setOverlay('نزلت نسخة جديدة من TinyStudio لازم تتثبت. شغلك محفوظ…', true);
+});
 $('#btn-send').onclick = sendNote;
 $('#note').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.preventDefault(), sendNote();

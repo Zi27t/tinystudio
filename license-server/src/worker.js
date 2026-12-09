@@ -292,9 +292,12 @@ async function liveUsage(req, env) {
   if (!code || !/^[a-f0-9]{16,64}$/.test(device)) throw new HttpError(400, 'bad_request');
   const dev = await env.DB.prepare('SELECT d.device FROM devices d JOIN codes c ON c.code = d.code WHERE d.code = ? AND d.device = ? AND c.status != ?').bind(code, device, 'revoked').first();
   if (!dev) throw new HttpError(403, 'unknown_device');
-  if (b.stats === false || !b.usage || typeof b.usage !== 'object') return { ok: true, skipped: true };
+  // 1.3: أقل نسخة مسموحة ترجع ويه كل رد، فالتحديث الإجباري يوصل للبرنامج وهو شغال
+  const s = await getSettings(env);
+  const minVersion = isVer(s.min_version) ? s.min_version : '';
+  if (b.stats === false || !b.usage || typeof b.usage !== 'object') return { ok: true, skipped: true, minVersion };
   await recordUsage(env, code, device, clip(b.version, 20), b.usage, true);
-  return { ok: true };
+  return { ok: true, minVersion };
 }
 
 // ---------- الإحالة ----------

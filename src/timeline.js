@@ -40,12 +40,17 @@ const SHOT_BLUES = ['#3a6aa8', '#34609b', '#4174b5', '#2f5a91', '#3d6fae', '#365
 function clipColor(c) {
   if (c.lc) return `--cc:${c.lc}`;
   if (c.type === 'shot') {
+    // 1.3: لون اللقطات من الثيم المخصص
+    const custom = cssVar('--shot-clip', '');
+    if (custom) return `--cc:${custom}`;
     const m = String(c.ref).match(/^([A-Za-z]*\d+)[-_.]/);
     let h = 0;
     for (const ch of m ? m[1] : 'x') h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     return `--cc:${SHOT_BLUES[h % SHOT_BLUES.length]}`;
   }
   if (c.type === 'audio') {
+    const customA = cssVar('--audio-clip', '');
+    if (customA) return `--cc:${customA}`;
     const i = tracks().filter((t) => t.kind === 'audio').findIndex((t) => t.id === c.track);
     return `--cc:${['#2c8457', '#3a7a3c', '#5f8a34', '#2f7a6a'][Math.max(0, i) % 4]}`;
   }
@@ -202,7 +207,9 @@ function clipHtml(c) {
   const audio = c.type === 'audio';
   const fl = (audio ? c.fadeIn : c.tin && c.tin.type && c.tin.type !== 'none' ? c.tin.dur : 0) || 0;
   const fr = (audio ? c.fadeOut : c.tout && c.tout.type && c.tout.type !== 'none' ? c.tout.dur : 0) || 0;
-  return `<div class="clip ${c.type} ${E.sel.has(c.id) ? 'sel' : ''} ${w < 46 ? 'narrow' : ''} ${c.disabled ? 'disabled' : ''}" data-id="${c.id}" style="left:${x}px;width:${w}px;${clipColor(c)}">
+  // 1.3: صورة اللقطة وحالتها (shots13.js)
+  const shot13 = c.type === 'shot' && typeof shotDecor === 'function';
+  return `<div class="clip ${c.type} ${E.sel.has(c.id) ? 'sel' : ''} ${w < 46 ? 'narrow' : ''} ${c.disabled ? 'disabled' : ''} ${shot13 ? shotClass(c) : ''}" data-id="${c.id}" style="left:${x}px;width:${w}px;${clipColor(c)}">${shot13 ? shotDecor(c) : ''}
     <div class="cl-label"><span class="cl-name">${esc(clipLabel(c))}</span>${badges ? `<span class="cl-badge">${esc(badges)}</span>` : ''}</div>
     ${fl ? `<div class="fade l" style="width:${Math.min(w, fl * E.ppf)}px"></div>` : ''}${fr ? `<div class="fade r" style="width:${Math.min(w, fr * E.ppf)}px"></div>` : ''}
     <div class="fh l" title="سحب: تلاشي البداية"></div><div class="fh r" title="سحب: تلاشي النهاية"></div>
@@ -234,6 +241,7 @@ function renderTimeline() {
   $('#tl-redo').disabled = !E.redo.length;
   $('#tl-info').textContent = `${fmtTC(edlEnd(), P.fps)}`;
   syncZoomSlider();
+  if (typeof requestThumbs === 'function') requestThumbs();
 }
 // تحديث خفيف أثناء السحب (مكان وحجم المقاطع بس)
 function renderLight() {

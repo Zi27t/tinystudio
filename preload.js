@@ -117,5 +117,20 @@ contextBridge.exposeInMainWorld('ts', {
   render: (opts) => invoke('render:start', opts),
   cancelRender: () => invoke('render:cancel'),
 
+  // 1.3
+  captureFrame: (rect) => invoke('frame:capture', rect),
+  notePins: () => invoke('notes:pins'),
+  notePin: (o) => invoke('notes:pin', o),
+  frameFile: (name) => invoke('notes:frameUrl', name),
+  retryCancel: () => invoke('claude:retryCancel'),
+  claudeLog: (entry) => invoke('claude:log', entry),
+  variantsPaths: () => invoke('variants:paths'),
+  variantsGet: () => invoke('variants:get'),
+  variantsShow: (i) => invoke('variants:show', i),
+  variantsApply: () => invoke('variants:apply'),
+  variantsCancel: () => invoke('variants:cancel'),
+  thumbsRequest: (req) => invoke('thumbs:request', req),
+  thumbsCancel: () => invoke('thumbs:cancel'),
+
   on,
 });

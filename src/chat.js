@@ -64,8 +64,15 @@ function ccAdd(e) {
     case 'user': {
       const d = document.createElement('div');
       d.className = 'cc-user';
-      d.innerHTML = `${e.kind ? `<span class="kind">${esc(e.kind)}</span>` : ''}<div class="t"></div>`;
+      d.innerHTML = `${e.kind ? `<span class="kind">${esc(e.kind)}</span>` : ''}${e.image ? `<button type="button" class="cc-u-img" title="الصورة الي وصلت Claude"><img alt="" /></button>` : ''}<div class="t"></div>`;
       d.querySelector('.t').textContent = e.display || e.text || '';
+      // 1.3: صورة الفريم الي انرسلت ويه الرسالة، ودبوسها بالتايملاين
+      if (e.image) {
+        const img = d.querySelector('.cc-u-img img');
+        img.src = fileUrl(e.image);
+        img.onerror = () => d.querySelector('.cc-u-img').remove();
+      }
+      if (e.pin) d.dataset.pin = e.pin;
       feed.appendChild(d);
       CC.last = 'user';
       break;
@@ -173,11 +180,18 @@ function ccAdd(e) {
   if (near || e.type === 'user') feed.scrollTop = feed.scrollHeight;
   ccStatus();
 }
+// 1.3: الخطأ ينشرح بالعربي، والنص الأصلي (إنگليزي) يبقى مطوي للدعم
 function ccError(feed, e) {
   const d = document.createElement('div');
   d.className = 'cc-err';
-  d.innerHTML = e.needsLogin ? 'حساب Claude مو مسجّل دخول.<br><button class="login-btn">تسجيل الدخول</button>' : '';
-  if (!e.needsLogin) d.textContent = e.text || 'صار خطأ';
+  if (e.needsLogin) {
+    d.innerHTML = 'حساب Claude يحتاج تسجيل دخول.<br><button class="login-btn">تسجيل الدخول</button>';
+  } else if (e.friendly) {
+    d.innerHTML = `<div class="cc-err-t"></div>${e.text && e.text !== e.friendly ? '<details class="cc-err-raw"><summary>تفاصيل الخطأ</summary><pre></pre></details>' : ''}`;
+    d.querySelector('.cc-err-t').textContent = e.friendly;
+    const pre = d.querySelector('pre');
+    if (pre) pre.textContent = e.text;
+  } else d.textContent = e.text || 'صار خطأ';
   feed.appendChild(d);
 }
 // app.js يستدعي addFeed: نخليه يرسم بالواجهة الجديدة

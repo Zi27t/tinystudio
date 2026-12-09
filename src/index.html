@@ -100,8 +100,9 @@
               <div class="target" id="target"><span id="target-text">رسالة لـ Claude</span><button class="x hidden" id="target-clear">×</button></div>
               <div class="cc-box">
                 <div class="cc-ac hidden" id="cc-ac"></div>
+                <div class="cc-attach hidden" id="cc-attach"><img id="cc-attach-img" alt="" title="كبّر الصورة" /><span id="cc-attach-t"></span><button type="button" class="x" id="cc-attach-x" title="شيل الصورة">×</button></div>
                 <textarea id="note" rows="2" placeholder="اكتب لـ Claude… ( / للأوامر، @ للقطات والملفات، Ctrl+Enter للإرسال)"></textarea>
-                <div class="cc-bar"><select id="cc-model" title="الموديل"></select><select id="cc-effort" title="مستوى التفكير"></select><button type="button" class="cc-tbtn" id="cc-ask" data-icon="lock">اسألني قبل</button><div class="spacer"></div><span class="cc-mic-t" id="cc-mic-t"></span><button type="button" class="cc-mic" id="cc-mic" data-icon="mic" title="ملاحظة بالصوت: اضغط واحچي"></button><button class="send" id="btn-send" data-icon="send" title="إرسال (Ctrl+Enter)"></button></div>
+                <div class="cc-bar"><select id="cc-model" title="الموديل"></select><select id="cc-effort" title="مستوى التفكير"></select><button type="button" class="cc-tbtn" id="cc-ask" data-icon="lock">اسألني قبل</button><div class="spacer"></div><button type="button" class="cc-tbtn cc-vars" id="cc-vars" data-icon="layers" title="3 نسخ: Claude يسوي 3 أشكال للّقطة وتختار وحدة">3 نسخ</button><button type="button" class="cc-mic cc-ib" id="cc-draw" data-icon="pen" title="ارسم على الشاشة: دائرة أو سهم على الي تقصده، ويتصوّر ويه الفريم"></button><button type="button" class="cc-mic cc-ib" id="cc-shot" data-icon="camera" title="شوف شاشتي: أرفق الفريم الي على الشاشة ويه الملاحظة"></button><span class="cc-mic-t" id="cc-mic-t"></span><button type="button" class="cc-mic" id="cc-mic" data-icon="mic" title="ملاحظة بالصوت: اضغط واحچي"></button><button class="send" id="btn-send" data-icon="send" title="إرسال (Ctrl+Enter)"></button></div>
               </div>
             </div>
           </div>
@@ -136,9 +137,20 @@
               <div class="snapguide v hidden" id="sg-v"></div>
               <div class="snapguide h hidden" id="sg-h"></div>
               <textarea class="inline-edit hidden" id="inline-edit" dir="auto"></textarea>
+              <canvas class="draw-canvas hidden" id="draw-canvas"></canvas>
+            </div>
+            <div class="draw-bar hidden" id="draw-bar">
+              <button type="button" data-dt="pen" data-icon="pen" title="قلم"></button><button type="button" data-dt="arrow" data-icon="arrow" title="سهم"></button><button type="button" data-dt="circle" data-icon="circle" title="دائرة"></button>
+              <span class="db-sep"></span>
+              <button type="button" class="db-c" data-dc="#ff3b30" style="--c:#ff3b30" title="أحمر"></button><button type="button" class="db-c" data-dc="#ffd60a" style="--c:#ffd60a" title="أصفر"></button><button type="button" class="db-c" data-dc="#30d158" style="--c:#30d158" title="أخضر"></button><button type="button" class="db-c" data-dc="#0a84ff" style="--c:#0a84ff" title="أزرق"></button><button type="button" class="db-c" data-dc="#ffffff" style="--c:#ffffff" title="أبيض"></button>
+              <span class="db-sep"></span>
+              <button type="button" id="draw-undo" data-icon="undo" title="تراجع (Ctrl+Z)"></button><button type="button" id="draw-clear" data-icon="trash" title="امسح الرسم"></button>
+              <span class="db-sep"></span>
+              <button type="button" class="db-ok" id="draw-ok" data-icon="check">أرفق ويه الملاحظة</button><button type="button" class="db-x" id="draw-cancel" title="إلغاء (Esc)">×</button>
             </div>
             <div class="overlay" id="player-overlay"><div class="spinner"></div><div>تجهيز المعاينة…</div></div>
           </div>
+          <div class="var-bar hidden" id="var-bar"></div>
           <div class="transport" dir="ltr">
             <div class="tp-side">
               <div class="tc-big" id="tc-box" title="اضغط واكتب تايمكود للقفز (أو +30 / -30 فريم)"><span id="tc-cur">00:00:00</span></div>
@@ -257,6 +269,8 @@
   <div class="menu hidden" id="ctx-menu"></div>
   <div class="menu mb-drop hidden" id="mb-drop"></div>
   <div class="drag-tip hidden" id="drag-tip"></div>
+  <div class="shot-card hidden" id="shot-card"></div>
+  <button type="button" class="eyedrop hidden" id="eyedrop" data-icon="dropper" title="قطّارة: خذ اللون من أي مكان بالشاشة"></button>
 
   <!-- حلقة جديدة -->
   <dialog id="dlg-new">
@@ -407,7 +421,9 @@
           <div class="field"><span>الثيم</span><div class="theme-pick" id="st-theme">
             <button type="button" data-theme="black"><i class="tp-black"></i>أسود</button>
             <button type="button" data-theme="gray"><i class="tp-gray"></i>رصاصي</button>
-            <button type="button" data-theme="white"><i class="tp-white"></i>أبيض</button></div></div>
+            <button type="button" data-theme="white"><i class="tp-white"></i>أبيض</button>
+            <button type="button" data-theme="custom"><i class="tp-custom"></i>ثيمي</button></div>
+            <div class="path-row"><button type="button" id="st-theme-custom" data-icon="palette">خصّص الثيم: كل الألوان على كيفك</button></div></div>
           <div class="field"><span>شكل الواجهة</span><div class="theme-pick" id="st-ui">
             <button type="button" data-ui="classic"><i class="tp-classic"></i>كلاسيكي</button>
             <button type="button" data-ui="mac"><i class="tp-mac"></i>حديث (مثل ماك)</button></div>
@@ -628,6 +644,20 @@
   </dialog>
 
   <!-- تأكيد -->
+  <dialog id="dlg-theme" class="theme-dlg">
+    <div class="th-head"><b data-icon="palette">ثيمك الخاص</b><span class="muted small">التغيير يبين على البرنامج فوراً</span></div>
+    <div class="th-scroll">
+      <div class="th-sec"><div class="th-h">قوالب جاهزة</div><div class="th-pres" id="th-presets"></div>
+        <div class="th-from"><span class="muted small">أو ابدي من:</span><select id="th-from"><option value="">ثيم البرنامج…</option><option value="black">أسود</option><option value="gray">رصاصي</option><option value="white">أبيض</option></select></div></div>
+      <div class="th-sec"><div class="th-h">الألوان الأساسية</div><div class="th-grid" id="th-base"></div></div>
+      <div class="th-sec"><div class="th-h">الألوان الفرعية</div><div class="th-grid" id="th-sub"></div></div>
+      <details class="th-sec th-adv"><summary class="th-h">كل الألوان (متقدم)</summary><p class="muted small">كل لون بالبرنامج لحاله. الي تغيّره هنا يبقى ثابت حتى لو غيّرت الأساسية (عليه ●).</p><div class="th-grid" id="th-all"></div><button type="button" class="small-btn ghost" id="th-reset-over">رجّع كل الألوان المتقدمة محسوبة</button></details>
+      <div class="th-sec"><div class="th-h">ثيماتي</div><div class="th-pres" id="th-saved"></div>
+        <div class="th-saverow"><input id="th-name" placeholder="اسم الثيم" maxlength="30" /><button type="button" class="small-btn" id="th-save">احفظ</button></div>
+        <div class="th-saverow"><button type="button" class="small-btn ghost" id="th-export" data-icon="copy">انسخ الثيم</button><button type="button" class="small-btn ghost" id="th-import">لصق ثيم</button></div></div>
+    </div>
+    <div class="th-foot"><button type="button" class="ghost" id="th-cancel">رجّع الرصاصي</button><div class="spacer"></div><button type="button" class="primary" id="th-done">تمام</button></div>
+  </dialog>
   <dialog id="dlg-confirm" class="small-dlg">
     <div class="dlg"><h2 id="cf-title"></h2><p id="cf-text" class="cf-text"></p><div class="dlg-actions"><button type="button" class="primary" id="cf-ok"></button><button type="button" class="ghost" id="cf-cancel"></button></div></div>
   </dialog>
@@ -743,6 +773,9 @@
   <script src="brand.js"></script>
   <script src="autoprod.js"></script>
   <script src="cursor.js"></script>
+  <script src="shots13.js"></script>
+  <script src="notes13.js"></script>
+  <script src="theme13.js"></script>
   <script src="onboarding.js"></script>
   <script src="keys.js"></script>
 </body>

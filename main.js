@@ -21,6 +21,8 @@ const queue = require('./lib/queue');
 const aiquick = require('./lib/aiquick');
 const shorts = require('./lib/shorts');
 const transfer = require('./lib/transfer');
+const { writeJsonSafe, readJsonSafe } = require('./lib/safefile');
+const thumbs = require('./lib/thumbs');
 
 let win = null;
 // للتجربة: مجلد إعدادات منفصل (يشتغل مثل جهاز صديق جديد بدون ما يلمس إعداداتك)
@@ -85,16 +87,17 @@ function defaultSettings() {
 
 let settings = null;
 function loadSettings() {
-  try {
-    settings = { ...defaultSettings(), ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) };
-  } catch {
-    settings = defaultSettings();
-  }
+  // 1.3: إذا الملف خربان (انطفت الحاسبة وقت الحفظ) نرجع لآخر نسخة سليمة بدل ما تروح كل الإعدادات
+  const saved = readJsonSafe(settingsFile(), null);
+  settings = saved && typeof saved === 'object' ? { ...defaultSettings(), ...saved } : defaultSettings();
   return settings;
 }
 function saveSettings() {
-  fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
-  fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2));
+  try {
+    writeJsonSafe(settingsFile(), settings);
+  } catch (e) {
+    console.error('settings save failed', e);
+  }
 }
 function apiKey() {
   if (!settings.apiKeyEnc) return '';
@@ -177,17 +180,23 @@ function appendLog(entry) {
     fs.appendFileSync(current.logFile, JSON.stringify({ t: Date.now(), ...entry }) + '\n');
   } catch {}
 }
+// 1.3: سطر خربان واحد (البرنامج انطفى وهو يكتب) كان يخلي كل سجل المحادثة يختفي. هسه نتجاوزه بس
 function readLog(file, max = 400) {
+  let lines;
   try {
-    return fs
-      .readFileSync(file, 'utf8')
-      .trim()
-      .split('\n')
-      .slice(-max)
-      .map((l) => JSON.parse(l));
+    lines = fs.readFileSync(file, 'utf8').split('\n');
   } catch {
     return [];
   }
+  const out = [];
+  for (let i = lines.length - 1; i >= 0 && out.length < max; i--) {
+    const l = lines[i].trim();
+    if (!l) continue;
+    try {
+      out.push(JSON.parse(l));
+    } catch {}
+  }
+  return out.reverse();
 }
 
 function watchFile(dir, names, cb) {
@@ -205,6 +214,8 @@ function watchFile(dir, names, cb) {
 
 function closeEpisode() {
   if (!current) return;
+  cancelRetry();
+  thumbs.close();
   for (const id of [...PERM.keys()]) answerPermission(id, 'deny');
   (current.watchers || []).forEach((w) => {
     try {
@@ -236,6 +247,14 @@ function makeSession(opts) {
       if (!e.transient) appendLog(e);
       send('claude:event', e);
       apObserve(s, e);
+      // 1.3: دبابيس الملاحظات، وإعادة المحاولة، ونسخ اللقطة الجاهزة
+      if (current && current.session === s) {
+        const failed = e.type === 'error' || (e.type === 'result' && e.isError);
+        if (e.type === 'result' || e.type === 'error') pinsTurnEnd(!failed);
+        if (failed) maybeRetry(s, e);
+        else if (e.type === 'result' && current.retry) current.retry.n = 0;
+        if (e.type === 'result') setTimeout(() => variantsCheck(), 300);
+      }
     },
     onState: (st) => {
       send('claude:state', st);
@@ -258,10 +277,187 @@ function pushQueue() {
   send('claude:queue', queueOf().map(({ id, display, kind }) => ({ id, display, kind })));
 }
 function deliver(m) {
+  cancelRetry();
   const entry = { type: 'user', kind: m.kind || '', display: m.display || m.text };
+  if (m.image) entry.image = m.image;
+  if (m.pin) entry.pin = m.pin;
   appendLog(entry);
   send('claude:event', entry);
-  return current.session.send(m.text);
+  if (m.pin) pinSet(m.pin, 'working');
+  // 1.3: سطور سياق تنتظر أول رسالة (مثلاً المستخدم اعتمد نسخة من «3 نسخ»): توصل ويّاها بدون دور إضافي
+  let text = m.text;
+  if (current.pendingCtx && current.pendingCtx.length) {
+    text = `${current.pendingCtx.join('\n')}\n\n${text}`;
+    current.pendingCtx = [];
+  }
+  current.turnPins = [...(current.turnPins || []), ...(m.pin ? [m.pin] : [])];
+  return current.session.send(text, { images: m.image ? [m.image] : [] });
+}
+
+// ---------- 1.3: دبابيس الملاحظات على التايملاين ----------
+// كل ملاحظة على لقطة أو مقطع أو ويه صورة تصير دبوس: برتقالي ينتظر، أصفر Claude يشتغل عليه، أخضر خلص
+function pinsFile() {
+  return current && current.session && current.session.metaDir ? path.join(current.session.metaDir, 'notes.json') : null;
+}
+function pinsList() {
+  if (!current) return [];
+  if (!current.pins) {
+    const f = pinsFile();
+    const list = f ? readJsonSafe(f, []) : [];
+    current.pins = Array.isArray(list) ? list.filter((p) => p && p.id) : [];
+  }
+  return current.pins;
+}
+function pinsSave() {
+  if (!current) return;
+  const f = pinsFile();
+  if (f) {
+    try {
+      writeJsonSafe(f, pinsList().slice(-300), { backup: false });
+    } catch {}
+  }
+  send('notes:pins', pinsList());
+}
+function pinSet(id, status) {
+  const p = pinsList().find((x) => x.id === id);
+  if (!p || p.status === status) return;
+  p.status = status;
+  p.at2 = Date.now();
+  pinsSave();
+}
+function pinsTurnEnd(ok) {
+  if (!current || !current.turnPins || !current.turnPins.length) return;
+  for (const id of current.turnPins) pinSet(id, ok ? 'done' : 'failed');
+  current.turnPins = [];
+}
+
+// ---------- 1.3: إعادة المحاولة التلقائية للأخطاء المؤقتة (انقطاع النت، سيرفر Claude مزدحم) ----------
+const RETRY_SECS = [15, 45, 90];
+function cancelRetry() {
+  if (!current || !current.retry) return;
+  clearTimeout(current.retry.timer);
+  if (current.retry.timer) send('claude:event', { type: 'retry', cancel: true, transient: true });
+  current.retry.timer = null;
+}
+function maybeRetry(s, e) {
+  if (!current || current.session !== s || (AP.cur && AP.cur.session === s)) return;
+  const r = (current.retry = current.retry || { n: 0, timer: null });
+  if (!e.transient) return;
+  if (r.n >= RETRY_SECS.length) return send('claude:event', { type: 'retry', giveUp: true, transient: true });
+  const secs = RETRY_SECS[r.n++];
+  clearTimeout(r.timer);
+  send('claude:event', { type: 'retry', in: secs, n: r.n, of: RETRY_SECS.length, transient: true });
+  r.timer = setTimeout(() => {
+    r.timer = null;
+    if (!current || current.session !== s || s.state === 'running') return;
+    deliver({ text: 'كمّل من وين ما وقفت (الدور السابق انقطع بسبب خطأ مؤقت بالاتصال).', kind: 'محاولة تلقائية', display: `كمّل (محاولة تلقائية ${r.n} من ${RETRY_SECS.length})` });
+  }, secs * 1000);
+}
+
+// ---------- 1.3: نسخ بديلة للقطة («3 نسخ») ----------
+// Claude يكتب كل نسخة كملف كامل جنب ملف اللقطة (Shot03.v1.tsx…) ويكتب variants.json بمجلد الجلسة.
+// TinyStudio يبدّل محتوى ملف اللقطة بين الأصلية والنسخ (المعاينة تتحدث وحدها، بدون توكنز)،
+// وبعدين «اعتمد هذي» أو «رجّع الأصلية»، وClaude يعرف بالاختيار ويه رسالتك الجاية
+function variantsFile() {
+  return current && current.session && current.session.metaDir ? path.join(current.session.metaDir, 'variants.json') : null;
+}
+function variantRoots() {
+  if (!current) return [];
+  return (current.mode === 'studio' ? [profile && profile.dir] : [current.dir, settings.channelDir]).filter(Boolean);
+}
+function variantBase() {
+  return current.mode === 'studio' ? profile.dir : current.dir;
+}
+function insideRoots(p, roots) {
+  const r = path.resolve(p).toLowerCase();
+  return roots.some((d) => {
+    const base = path.resolve(d).toLowerCase();
+    return r !== base && r.startsWith(base + path.sep);
+  });
+}
+const CODE_FILE = /\.(tsx|ts|jsx|js)$/i;
+function variantsRead() {
+  const f = variantsFile();
+  if (!f || !fs.existsSync(f)) return null;
+  const v = readJsonSafe(f, null);
+  if (!v || typeof v !== 'object') return { error: 'variants.json مو مكتوب صح' };
+  const roots = variantRoots();
+  const abs = (p) => (p ? path.resolve(variantBase(), String(p)) : '');
+  const file = abs(v.file);
+  const versions = (Array.isArray(v.versions) ? v.versions : []).slice(0, 6).map(abs);
+  const bad = (p) => !p || !CODE_FILE.test(p) || !insideRoots(p, roots) || !fs.existsSync(p);
+  if (bad(file)) return { error: 'ملف اللقطة المكتوب بـ variants.json مو موجود', shot: String(v.shot || '') };
+  const ok = versions.filter((p) => !bad(p) && path.resolve(p).toLowerCase() !== path.resolve(file).toLowerCase());
+  if (!ok.length) return { error: 'ما لگيت ملفات النسخ', shot: String(v.shot || '') };
+  const labels = Array.isArray(v.labels) ? v.labels : [];
+  return {
+    shot: String(v.shot || '').slice(0, 60),
+    file,
+    versions: ok,
+    labels: ok.map((p) => String(labels[versions.indexOf(p)] || '').slice(0, 90)),
+    shown: Number.isInteger(v.shown) ? v.shown : -1,
+    mtime: fs.statSync(f).mtimeMs,
+  };
+}
+function variantsPublic(v) {
+  if (!v || v.error) return v;
+  return { shot: v.shot, file: path.basename(v.file), count: v.versions.length, labels: v.labels, shown: v.shown };
+}
+function variantsCheck(force) {
+  if (!current) return null;
+  const v = variantsRead();
+  if (!v) return null;
+  if (!force) {
+    if (current.variantsSeen === v.mtime) return null;
+    current.variantsSeen = v.mtime;
+    send('variants:ready', variantsPublic(v));
+  }
+  return variantsPublic(v);
+}
+const variantsBackup = () => path.join(current.session.metaDir, 'variants-original.txt');
+function variantsShow(i) {
+  if (!current) return null;
+  const v = variantsRead();
+  if (!v || v.error) return v;
+  const bk = variantsBackup();
+  if (!fs.existsSync(bk)) fs.writeFileSync(bk, fs.readFileSync(v.file));
+  const src = i < 0 ? bk : v.versions[i];
+  if (!src) return variantsPublic(v);
+  fs.writeFileSync(v.file, fs.readFileSync(src));
+  try {
+    const raw = readJsonSafe(variantsFile(), {});
+    raw.shown = i;
+    writeJsonSafe(variantsFile(), raw, { backup: false });
+    current.variantsSeen = fs.statSync(variantsFile()).mtimeMs;
+  } catch {}
+  return { ...variantsPublic(v), shown: i };
+}
+function variantsFinish(keep) {
+  if (!current) return null;
+  const v = variantsRead();
+  if (!v) return null;
+  const bk = variantsBackup();
+  const chosen = keep && !v.error && v.shown >= 0 ? v.shown : -1;
+  if (!v.error) {
+    if (chosen < 0 && fs.existsSync(bk)) fs.writeFileSync(v.file, fs.readFileSync(bk));
+    for (const p of v.versions) fs.rmSync(p, { force: true });
+  }
+  fs.rmSync(bk, { force: true });
+  fs.rmSync(variantsFile(), { force: true });
+  current.variantsSeen = null;
+  if (!v.error) {
+    const relf = path.relative(variantBase(), v.file).replace(/\\/g, '/');
+    const label = chosen >= 0 && v.labels[chosen] ? ` («${v.labels[chosen]}»)` : '';
+    (current.pendingCtx = current.pendingCtx || []).push(
+      chosen >= 0
+        ? `[TinyStudio] اللقطة ${v.shot}: المستخدم اعتمد النسخة ${chosen + 1}${label}، وصارت هي محتوى ${relf}. ملفات النسخ الثانية انحذفت.`
+        : `[TinyStudio] اللقطة ${v.shot}: المستخدم رجّع النسخة الأصلية من ${relf} وما اعتمد أي نسخة جديدة. ملفات النسخ انحذفت.`,
+    );
+    const entry = { type: 'sys', text: chosen >= 0 ? `اعتمدت النسخة ${chosen + 1} للّقطة ${v.shot}${label}` : `رجعت النسخة الأصلية للّقطة ${v.shot}` };
+    appendLog(entry);
+    send('claude:event', entry);
+  }
+  return { ok: true, chosen };
 }
 function flushMsgQueue(session) {
   if (!current || current.session !== session) return;
@@ -1121,30 +1317,112 @@ function registerIpc() {
     return true;
   });
 
-  ipcMain.handle('claude:send', async (_e, { text, kind, display, force }) => {
+  ipcMain.handle('claude:send', async (_e, { text, kind, display, force, image, pin }) => {
     if (!current) return false;
     // ميزانية الحلقة (اختيارية)
     const b = budgetOf(current.session);
     if (b.limit && b.spent >= b.limit && !force) return { over: true, ...b };
+    cancelRetry();
+    // 1.3: الصورة لازم تكون من فريمات هذي الحلقة (ما نرسل أي ملف ثاني)
+    const img = image && current.session.metaDir && path.resolve(String(image)).toLowerCase().startsWith(path.resolve(current.session.metaDir, 'frames').toLowerCase()) && fs.existsSync(image) ? path.resolve(String(image)) : null;
+    let pinId = null;
+    if (pin && typeof pin === 'object' && Number.isFinite(+pin.frame)) {
+      pinId = 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      pinsList().push({
+        id: pinId,
+        at: Date.now(),
+        frame: Math.max(0, Math.round(+pin.frame)),
+        to: Number.isFinite(+pin.to) ? Math.round(+pin.to) : null,
+        shot: pin.shot ? String(pin.shot).slice(0, 60) : '',
+        text: String(pin.text || display || '').slice(0, 400),
+        image: img ? path.basename(img) : '',
+        status: current.session.state === 'running' ? 'queued' : 'working',
+      });
+      pinsSave();
+    }
     // Claude شغال: الرسالة تنتظر دورها (تتعدل أو تنحذف قبل ما توصله)
     if (current.session.state === 'running') {
-      queueOf().push({ id: ++msgSeq, text, kind: kind || '', display: display || text });
+      queueOf().push({ id: ++msgSeq, text, kind: kind || '', display: display || text, image: img, pin: pinId });
       pushQueue();
-      return { queued: true };
+      return { queued: true, pin: pinId };
     }
-    await deliver({ text, kind, display });
-    return true;
+    await deliver({ text, kind, display, image: img, pin: pinId });
+    return { sent: true, pin: pinId };
   });
   ipcMain.handle('claude:queue', (_e, { action, id, text }) => {
     const q = queueOf();
     const i = q.findIndex((m) => m.id === id);
-    if (i >= 0 && action === 'remove') q.splice(i, 1);
+    if (i >= 0 && action === 'remove') {
+      const [m] = q.splice(i, 1);
+      if (m && m.pin && current) (current.pins = pinsList().filter((p) => p.id !== m.pin)), pinsSave();
+    }
     if (i >= 0 && action === 'edit') q[i].text = q[i].display = String(text || '').slice(0, 20000);
     // «أرسلها هسه»: توصل Claude وهو شغال (ياخذها بنص الدور)
     if (i >= 0 && action === 'now') deliver(q.splice(i, 1)[0]);
     pushQueue();
     return queueOf().map(({ id: qid, display, kind }) => ({ id: qid, display, kind }));
   });
+  ipcMain.handle('claude:retryCancel', () => cancelRetry());
+  // سطر بسجل المحادثة من الواجهة (مثلاً «تغيّر بهذا الدور»): ينحفظ ويرجع يطلع لما تنفتح الحلقة
+  ipcMain.handle('claude:log', (_e, entry) => {
+    if (!current || !entry || entry.type !== 'changed' || !Array.isArray(entry.shots)) return false;
+    appendLog({ type: 'changed', shots: entry.shots.slice(0, 40).map((x) => String(x).slice(0, 60)) });
+    return true;
+  });
+
+  // ---------- 1.3: «شوف شاشتي»: صورة الفريم الي على الشاشة (ويه الرسم عليها) ----------
+  ipcMain.handle('frame:capture', async (_e, rect) => {
+    if (!current || !win || !current.session || !current.session.metaDir) return null;
+    const r = { x: Math.max(0, Math.round(+rect.x || 0)), y: Math.max(0, Math.round(+rect.y || 0)), width: Math.max(16, Math.round(+rect.width || 0)), height: Math.max(16, Math.round(+rect.height || 0)) };
+    let img = await win.webContents.capturePage(r);
+    if (img.isEmpty()) return null;
+    const sz = img.getSize();
+    // 1280 بالعرض يكفي Claude يشوف التفاصيل، وكلفتها حوالي 1200 توكن
+    if (sz.width > 1280) img = img.resize({ width: 1280, quality: 'best' });
+    const dir = path.join(current.session.metaDir, 'frames');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `frame-${Date.now()}.jpg`);
+    fs.writeFileSync(file, img.toJPEG(86));
+    // نخلي آخر 60 صورة بس
+    try {
+      const old = fs.readdirSync(dir).filter((n) => /^frame-\d+\.jpg$/.test(n)).sort();
+      for (const n of old.slice(0, Math.max(0, old.length - 60))) fs.rmSync(path.join(dir, n), { force: true });
+    } catch {}
+    const s2 = img.getSize();
+    return { path: file, width: s2.width, height: s2.height };
+  });
+  ipcMain.handle('notes:pins', () => (current ? pinsList() : []));
+  ipcMain.handle('notes:pin', (_e, { id, action } = {}) => {
+    if (!current) return [];
+    if (action === 'delete') current.pins = pinsList().filter((p) => p.id !== id);
+    else if (action === 'done' || action === 'open') {
+      const p = pinsList().find((x) => x.id === id);
+      if (p) p.status = action === 'done' ? 'done' : 'failed';
+    } else if (action === 'clearDone') current.pins = pinsList().filter((p) => p.status !== 'done');
+    pinsSave();
+    return pinsList();
+  });
+  ipcMain.handle('notes:frameUrl', (_e, name) => {
+    if (!current || !current.session || !/^frame-\d+\.jpg$/.test(String(name))) return '';
+    const f = path.join(current.session.metaDir, 'frames', name);
+    return fs.existsSync(f) ? f : '';
+  });
+
+  // ---------- 1.3: نسخ بديلة للقطة ----------
+  ipcMain.handle('variants:paths', () => (current && current.session ? { file: variantsFile(), roots: variantRoots() } : null));
+  ipcMain.handle('variants:get', () => variantsCheck(true));
+  ipcMain.handle('variants:show', (_e, i) => variantsShow(+i));
+  ipcMain.handle('variants:apply', () => variantsFinish(true));
+  ipcMain.handle('variants:cancel', () => variantsFinish(false));
+
+  // ---------- 1.3: صور مصغّرة للّقطات بالتايملاين ----------
+  ipcMain.handle('thumbs:request', (_e, req) => {
+    if (!current || !req || !Array.isArray(req.items)) return false;
+    thumbs.request({ ...req, epKey: current.mode === 'studio' ? `film-${current.id}` : `project-${current.id}` }, (r) => send('thumbs:ready', r));
+    return true;
+  });
+  ipcMain.handle('thumbs:cancel', () => thumbs.cancel());
+
   ipcMain.handle('claude:permit', (_e, { id, decision }) => answerPermission(id, decision));
   ipcMain.handle('claude:askBefore', (_e, on) => {
     settings.askBefore = !!on;
@@ -1637,7 +1915,7 @@ function usageSave() {
   clearTimeout(usageTimer);
   usageTimer = setTimeout(() => {
     try {
-      fs.writeFileSync(usageFile(), JSON.stringify(usagePending));
+      writeJsonSafe(usageFile(), JSON.stringify(usagePending), { backup: false });
     } catch {}
   }, 1500);
 }
@@ -1717,7 +1995,10 @@ const CHROME = { black: ['#0b0b0c', '#c9c9d1'], gray: ['#1c1c1c', '#d2d2d2'], wh
 // الزجاج (Acrylic) يحتاج ويندوز 11 إصدار 22H2 أو أحدث
 const glassNative = () => process.platform === 'win32' && (+String(os.release()).split('.')[2] || 0) >= 22621;
 function chromeOf() {
-  const [bg, symbolColor] = CHROME[settings.theme] || CHROME.gray;
+  // 1.3: الثيم المخصص يرسل لونه (الخلفية ولون أزرار النافذة)
+  const hex = (v) => /^#[0-9a-f]{6}$/i.test(String(v || ''));
+  const custom = settings.theme === 'custom' && Array.isArray(settings.customChrome) && hex(settings.customChrome[0]) && hex(settings.customChrome[1]) ? settings.customChrome : null;
+  const [bg, symbolColor] = custom || CHROME[settings.theme] || CHROME.gray;
   // «حديث مثل ماك»: Mica خفيفة من ويندوز 11 (الشريط العلوي والفراغات بس، اللوحات صلبة)
   const glass = (settings.ui === 'mac' || settings.ui === 'glass') && glassNative();
   return { bg: glass ? '#00000000' : bg, symbolColor, glass };
@@ -1779,8 +2060,9 @@ function registerLicenseIpc() {
     if (yes || always) for (const r of list) license.report(r);
     return true;
   });
-  ipcMain.handle('win:chrome', (_e, { theme, ui } = {}) => {
+  ipcMain.handle('win:chrome', (_e, { theme, ui, bg, fg } = {}) => {
     if (CHROME[theme]) settings.theme = theme;
+    if (theme === 'custom' && /^#[0-9a-f]{6}$/i.test(String(bg || '')) && /^#[0-9a-f]{6}$/i.test(String(fg || ''))) (settings.theme = 'custom'), (settings.customChrome = [bg, fg]);
     if (ui === 'classic' || ui === 'mac') settings.ui = ui;
     if (ui === 'glass') settings.ui = 'mac';
     saveSettings();
@@ -1842,6 +2124,11 @@ function createWindow() {
   win.webContents.on('unresponsive', () => reportError('hang', { message: 'الواجهة علّقت (ما ترد)' }));
   // البرنامج مصغّر: نوگف التشغيل حتى ما يشتغل المعالج على شي محد يشوفه
   win.on('minimize', () => send('win:state', { minimized: true }));
+  // 1.3: رجعت للبرنامج: فحص سريع لأقل نسخة مسموحة (بأقصى حد مرة بالدقيقة)
+  win.on('focus', () => license.poke());
+  // نافذة الصور المصغّرة المخفية لازم تتسكّر ويه النافذة الرئيسية، وإلا البرنامج يبقى شغال بالخلفية
+  win.on('close', () => thumbs.close());
+  win.on('closed', () => thumbs.close());
   win.on('restore', () => send('win:state', { minimized: false }));
   win.webContents.on('before-input-event', (_e, input) => {
     if (input.type !== 'keyDown') return;
@@ -1881,7 +2168,15 @@ app.whenReady().then(() => {
   // الاشتراك: إذا انلغى أو انتهى وهو شغال، نسكّر الحلقة ونرجع لصفحة التفعيل
   license.init((st) => {
     send('license:status', st);
-    if (!st.ok) showPage();
+    if (!st.ok) {
+      // 1.3: تحديث إجباري أثناء الشغل: الواجهة تحفظ المونتاج أول (ثانية)، وبعدين تنقفل الحلقة وتطلع شاشة التحديث
+      if (st.updateRequired && AP.running) apStop();
+      if (st.updateRequired && page === 'main') {
+        send('app:flush', { reason: 'update', minVersion: st.minVersion });
+        if (updater.getState().state === 'idle' || updater.getState().state === 'none') updater.check();
+        setTimeout(showPage, 1200);
+      } else showPage();
+    }
   });
   guardIpc();
   registerLicenseIpc();
@@ -1904,3 +2199,7 @@ app.on('before-quit', () => {
   engine.shutdown();
 });
 app.on('window-all-closed', () => app.quit());
+// احتياط: إذا ما بقت غير نوافذ مخفية (الصور المصغّرة)، البرنامج يطفي
+app.on('browser-window-created', (_e, w) => w.on('closed', () => {
+  if (BrowserWindow.getAllWindows().every((x) => x.isDestroyed() || !x.isVisible())) setTimeout(() => (!win || win.isDestroyed()) && app.quit(), 200);
+}));

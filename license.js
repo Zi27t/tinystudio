@@ -8,10 +8,15 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
+const { writeJsonSafe, readJsonSafe } = require('./lib/safefile');
 
 const DAY = 86400000;
 const GRACE = 3 * DAY;
 const RECHECK = 6 * 3600e3;
+const INFO_POLL = process.env.TS_INFO_POLL && DEV_ENV() ? +process.env.TS_INFO_POLL : 5 * 60e3;
+function DEV_ENV() {
+  return fs.existsSync(path.join(__dirname, 'electron-builder.config.js'));
+}
 const HARD = new Set(['revoked', 'expired', 'device_removed', 'bad_code']);
 // نسخة التطوير (من الكود مباشرة) ما تحتاج كود، إلا إذا TS_LICENSE_FORCE=1 للتجربة
 const DEV = fs.existsSync(path.join(__dirname, 'electron-builder.config.js'));
@@ -76,18 +81,18 @@ function verify(token) {
   }
 }
 
+// 1.3: حفظ آمن. قبل، ملف الاشتراك إذا انخرب (الحاسبة انطفت وقت الكتابة) يرجّع المشترك لصفحة التفعيل
 function load() {
-  try {
-    saved = JSON.parse(fs.readFileSync(file(), 'utf8'));
-  } catch {
-    saved = null;
-  }
+  saved = readJsonSafe(file(), null);
 }
 function save() {
   try {
-    if (!saved) return fs.rmSync(file(), { force: true });
-    fs.mkdirSync(path.dirname(file()), { recursive: true });
-    fs.writeFileSync(file(), JSON.stringify(saved));
+    if (!saved) {
+      fs.rmSync(file(), { force: true });
+      fs.rmSync(`${file()}.bak`, { force: true });
+      return;
+    }
+    writeJsonSafe(file(), JSON.stringify(saved));
   } catch {}
 }
 
@@ -211,9 +216,16 @@ async function flushUsage() {
   if (!(usage.msgs || usage.tout || usage.tin)) return;
   flushAt = Date.now();
   try {
-    await request('POST', '/api/usage', { code: saved.code, device: machineId(), version: app.getVersion(), stats: true, usage });
+    const r = await request('POST', '/api/usage', { code: saved.code, device: machineId(), version: app.getVersion(), stats: true, usage });
     usageHook.sent(usage);
+    // 1.3: السيرفر يرجّع أقل نسخة مسموحة ويه الاستهلاك، فالتحديث الإجباري يوصل أثناء الشغل مباشرة
+    if (r && typeof r.minVersion === 'string') setMinVersion(r.minVersion);
   } catch {}
+}
+function setMinVersion(mv) {
+  if ((mv || '') === infoMv) return;
+  infoMv = mv || '';
+  onChange(status());
 }
 
 // تفعيل كود (أول مرة، أو من جديد بعد ما صاحب البرنامج يمدده أو يرجّعه)
@@ -285,10 +297,7 @@ async function getInfo(force) {
   try {
     info = await request('GET', '/api/info');
     infoAt = Date.now();
-    if ((info.minVersion || '') !== infoMv) {
-      infoMv = info.minVersion || '';
-      onChange(status());
-    }
+    setMinVersion(info.minVersion || '');
   } catch {
     return info || { contact: '', download: '', announce: null };
   }
@@ -305,10 +314,18 @@ function init(cb) {
   // أول تحقق بعد التشغيل بشوية، وبعدين كل 6 ساعات؛ ونعيد الحساب كل نص ساعة (انتهاء المدة وفترة بدون نت)
   timers.push(setTimeout(() => check(), 4000));
   timers.push(setTimeout(() => getInfo(), 5000));
-  timers.push(setInterval(() => getInfo(), RECHECK));
+  // 1.3: أقل نسخة مسموحة تنفحص كل 5 دقايق (طلب صغير)، فإذا صاحب البرنامج فرض تحديث يوقف البرنامج خلال دقايق
+  timers.push(setInterval(() => getInfo(true).catch(() => {}), INFO_POLL));
   timers.push(setInterval(() => check(), RECHECK));
   timers.push(setInterval(() => refresh(), 30 * 60e3));
 }
+// لما المستخدم يرجع للنافذة: فحص سريع (بأقصى حد مرة بالدقيقة)
+let pokeAt = 0;
+function poke() {
+  if (!ENFORCED || Date.now() - pokeAt < 60e3) return;
+  pokeAt = Date.now();
+  getInfo(true).catch(() => {});
+}
 
 const server = () => String(cfg.server || '').replace(/\/$/, '');
-module.exports = { flushUsageSoon, server, setUsageHook, report, init, ok, has, status, activate, check, deactivate, info: () => getInfo(), enforced: () => ENFORCED, verCmp };
+module.exports = { flushUsageSoon, server, setUsageHook, report, init, ok, has, status, activate, check, deactivate, info: () => getInfo(), enforced: () => ENFORCED, verCmp, poke, updateRequired };

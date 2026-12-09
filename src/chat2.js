@@ -21,15 +21,16 @@ function confirmBox(title, text, ok = 'تمام', cancel = 'إلغاء') {
 }
 
 // ---------- الإرسال: الطابور والميزانية ----------
-sendToClaude = async function (text, kind, display, force) {
+// extra (1.3): { image: صورة الفريم، pin: دبوس على التايملاين }
+sendToClaude = async function (text, kind, display, force, extra = {}) {
   if (!(await ensureAuth())) return false;
-  const r = await ts.sendToClaude({ text, kind, display, force: !!force });
+  const r = await ts.sendToClaude({ text, kind, display, force: !!force, ...extra });
   if (r && r.over) {
     const go = await confirmBox('وصلت ميزانية الحلقة', `صرفت ${fmtK(r.spent)} من ${fmtK(r.limit)} توكن. تكمل وترسل الرسالة؟ (تگدر تزيد الميزانية من فوق الشريط)`, 'أرسل', 'لا');
-    return go ? sendToClaude(text, kind, display, true) : false;
+    return go ? sendToClaude(text, kind, display, true, extra) : false;
   }
   if (r && r.queued) toast('Claude شغال: رسالتك بالطابور وتوصله أول ما يخلص هالدور.');
-  return true;
+  return r || true;
 };
 function paintMsgQueue(list) {
   const box = $('#cc-queue');
@@ -300,8 +301,50 @@ function ccExtra(e, feed) {
     feed.insertAdjacentHTML('beforeend', `<div class="cc-sys">${esc(e.text)}</div>`);
     return true;
   }
+  // 1.3: «تغيّر بهذا الدور»
+  if (e.type === 'changed' && Array.isArray(e.shots) && e.shots.length && typeof svChangedHtml === 'function') {
+    feed.insertAdjacentHTML('beforeend', svChangedHtml(e.shots));
+    return true;
+  }
+  // 1.3: إعادة المحاولة التلقائية بعد خطأ مؤقت (عداد تنازلي، وتگدر توگفها)
+  if (e.type === 'retry') {
+    clearInterval(C2.retryTimer);
+    feed.querySelectorAll('.cc-retry').forEach((x) => x.remove());
+    if (e.cancel) return true;
+    if (e.giveUp) {
+      feed.insertAdjacentHTML('beforeend', '<div class="cc-sys">جربت 3 مرات وما زبطت. تأكد من الإنترنت، وبعدين اضغط «كمّل».</div>');
+      return true;
+    }
+    const d = document.createElement('div');
+    d.className = 'cc-retry';
+    d.innerHTML = `<span class="cc-retry-t"></span><button type="button" class="small-btn" data-retry="now">جرّب هسه</button><button type="button" class="small-btn ghost" data-retry="stop">لا تعيد</button>`;
+    feed.appendChild(d);
+    const until = Date.now() + e.in * 1000;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      d.querySelector('.cc-retry-t').textContent = left ? `أعيد المحاولة وحدي بعد ${left} ثانية (${e.n} من ${e.of})` : 'أعيد المحاولة…';
+      if (!left) clearInterval(C2.retryTimer);
+    };
+    tick();
+    C2.retryTimer = setInterval(tick, 500);
+    return true;
+  }
   return false;
 }
+// وصلت رسالة جديدة (منك أو المحاولة التلقائية): عداد إعادة المحاولة القديم ينشال
+ts.on('claude:event', (e) => {
+  if (e.type !== 'user') return;
+  clearInterval(C2.retryTimer);
+  $$('#feed .cc-retry').forEach((x) => x.remove());
+});
+$('#feed').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-retry]');
+  if (!b) return;
+  clearInterval(C2.retryTimer);
+  b.closest('.cc-retry').remove();
+  await ts.retryCancel();
+  if (b.dataset.retry === 'now') sendToClaude('كمّل من وين ما وقفت (الدور السابق انقطع بسبب خطأ مؤقت بالاتصال).', 'محاولة', 'كمّل (جرّب هسه)');
+});
 async function paintAsk(on) {
   if (on === undefined) on = !!((await ts.getSettings().catch(() => ({}))) || {}).askBefore;
   $('#cc-ask').classList.toggle('on', on);
