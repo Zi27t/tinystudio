@@ -50,7 +50,7 @@ function defaultSettings() {
     channelDir: '',
     // مو داخل Documents لأن غالباً مربوط بـ OneDrive، والمحرك بيه آلاف الملفات
     projectsRoot: process.env.TINYSTUDIO_PROJECTS_ROOT || path.join(os.homedir(), 'TinyStudio'),
-    model: 'claude-opus-5-5',
+    model: 'claude-opus-5-6',
     effort: 'high',
     approvePlan: true,
     useUserSkills: true,

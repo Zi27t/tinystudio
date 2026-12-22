@@ -279,7 +279,7 @@ document.addEventListener(
 );
 
 // ---------- الموديل والتفكير من شريط الكتابة ----------
-const CC_MODELS = [['claude-opus-5-5', 'Opus 5.5'], ['claude-sonnet-5-5', 'Sonnet 5.5'], ['claude-haiku-5-5', 'Haiku 5.5'], ['claude-fable-5-2', 'Fable 5.2']];
+const CC_MODELS = [['claude-opus-5-6', 'Opus 5.6'], ['claude-sonnet-5-6', 'Sonnet 5.6'], ['claude-opus-5-5', 'Opus 5.5'], ['claude-sonnet-5-5', 'Sonnet 5.5'], ['claude-haiku-5-5', 'Haiku 5.5'], ['claude-fable-5-2', 'Fable 5.2']];
 const CC_EFFORT = [['low', 'تفكير منخفض'], ['medium', 'تفكير متوسط'], ['high', 'تفكير عالي'], ['xhigh', 'تفكير عالي جداً'], ['max', 'تفكير أقصى']];
 $('#cc-model').innerHTML = CC_MODELS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
 $('#cc-effort').innerHTML = CC_EFFORT.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
